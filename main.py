@@ -1384,5 +1384,3 @@ def admin_reply_ticket(ticket_id: int, body: AdminReplyTicketBody):
         )
         _write_audit(conn, "admin", "reply_ticket", f"ticket:{ticket_id}")
     return {"ok": True}
-
-```
