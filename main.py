@@ -1,549 +1,3 @@
-"""Study Quest 2.0 — All-in-One Backend (main.py)"""
-ADMIN_HTML = '<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n  <title>لوحة إدارة Study Quest</title>\n  <style>\n    * { box-sizing: border-box; font-family: system-ui, -apple-system, \'Segoe UI\', Tahoma, sans-serif; }\n    body { margin: 0; background: #061419; color: #e2e8f0; padding: 20px; }\n    .wrap { max-width: 1180px; margin: 0 auto; }\n    .card { background: #0f2129; border: 1px solid rgba(45, 212, 191, 0.22); border-radius: 16px; padding: 16px; margin-bottom: 16px; }\n    h1, h2 { margin: 0 0 12px; color: #5eead4; }\n    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }\n    input, select, button { padding: 9px 12px; border-radius: 10px; border: 1px solid #1e3a46; background: #071920; color: #f8fafc; font-size: 14px; }\n    button { cursor: pointer; background: #14b8a6; color: #042f2e; font-weight: 700; border: none; }\n    button.sec { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }\n    button.danger { background: #ef4444; color: #fff; }\n    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }\n    .kpi { background: #0b1c23; border: 1px solid rgba(45, 212, 191, 0.2); border-radius: 14px; padding: 14px; }\n    .kpi .v { font-size: 26px; font-weight: 800; color: #2dd4bf; }\n    table { width: 100%; border-collapse: collapse; font-size: 13px; }\n    th, td { padding: 9px 8px; border-bottom: 1px solid #17303b; text-align: right; }\n    th { color: #99f6e4; }\n    .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }\n    .b-ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }\n    .b-wait { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }\n    .b-bad { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }\n  </style>\n</head>\n<body>\n  <div class="wrap">\n    <div class="card">\n      <h1>لوحة تحكم Study Quest</h1>\n      <div class="row">\n        <input id="adminKey" type="password" placeholder="أدخل ADMIN_API_KEY" style="min-width:260px" />\n        <button onclick="loadOverview()">تسجيل الدخول وتحديث البيانات</button>\n        <span id="statusMsg" style="font-size:13px;color:#94a3b8"></span>\n      </div>\n    </div>\n\n    <div class="kpis" id="kpis"></div>\n\n    <div class="card">\n      <h2>إنشاء كود تفعيل جديد</h2>\n      <div class="row">\n        <input id="codeCustom" placeholder="كود مخصص (اختياري)" />\n        <select id="codePlan"><option value="pro">Pro</option><option value="free">Free</option></select>\n        <input id="codeDays" type="number" value="30" min="1" style="width:110px" title="عدد الأيام" />\n        <input id="codeCredits" type="number" value="250" min="0" style="width:120px" title="النقاط الإضافية" />\n        <input id="codeMaxUses" type="number" value="1" min="1" style="width:100px" title="مرات الاستخدام" />\n        <button onclick="createCode()">إنشاء الكود</button>\n      </div>\n    </div>\n\n    <div class="card">\n      <h2>طلبات فودافون كاش</h2>\n      <div style="overflow-x:auto"><table id="paymentsTable"></table></div>\n    </div>\n\n    <div class="card">\n      <h2>المستخدمون والموافقات</h2>\n      <div style="overflow-x:auto"><table id="usersTable"></table></div>\n    </div>\n\n    <div class="card">\n      <h2>أكواد التفعيل</h2>\n      <div style="overflow-x:auto"><table id="codesTable"></table></div>\n    </div>\n\n    <div class="card">\n      <h2>سجل رسائل واتساب وتيليجرام</h2>\n      <div style="overflow-x:auto"><table id="botsTable"></table></div>\n    </div>\n  </div>\n\n  <script>\n    const keyInput = document.getElementById(\'adminKey\');\n    keyInput.value = localStorage.getItem(\'sq_admin_key\') || \'\';\n    const esc = s => String(s ?? \'\').replace(/[&<>"\']/g, c => ({\'&\':\'&amp;\',\'<\':\'&lt;\',\'>\':\'&gt;\',\'"\':\'&quot;\',"\'":\'&#39;\'}[c]));\n\n    async function api(path, method = \'GET\', body = null) {\n      const key = keyInput.value.trim();\n      localStorage.setItem(\'sq_admin_key\', key);\n      const res = await fetch(path, {\n        method,\n        headers: { \'Content-Type\': \'application/json\', \'X-Admin-Key\': key },\n        body: body ? JSON.stringify(body) : null\n      });\n      const data = await res.json();\n      if (!res.ok) throw new Error(data.detail || \'خطأ في الطلب\');\n      return data;\n    }\n\n    function statusBadge(st) {\n      if (st === \'approved\') return \'<span class="badge b-ok">مفعل</span>\';\n      if (st === \'pending\' || st === \'pending_approval\') return \'<span class="badge b-wait">قيد المراجعة</span>\';\n      return `<span class="badge b-bad">${esc(st)}</span>`;\n    }\n\n    async function loadOverview() {\n      const msg = document.getElementById(\'statusMsg\');\n      try {\n        msg.textContent = \'جارٍ التحميل...\';\n        const d = await api(\'/api/admin/overview\');\n        msg.textContent = \'تم التحديث بنجاح\';\n        const k = d.kpis;\n        document.getElementById(\'kpis\').innerHTML = `\n          <div class="kpi"><div>إجمالي المستخدمين</div><div class="v">${k.users_total}</div></div>\n          <div class="kpi"><div>حسابات بانتظار الموافقة</div><div class="v">${k.users_pending}</div></div>\n          <div class="kpi"><div>تحويلات فودافون كاش معلقة</div><div class="v">${k.payments_pending}</div></div>\n          <div class="kpi"><div>أكواد تفعيل متاحة</div><div class="v">${k.active_codes}</div></div>\n          <div class="kpi"><div>ردود المساعد الذكي</div><div class="v">${k.ai_count}</div></div>\n        `;\n\n        document.getElementById(\'paymentsTable\').innerHTML = `\n          <tr><th>#</th><th>المستخدم</th><th>المبلغ</th><th>الهاتف</th><th>رقم العملية</th><th>الحالة</th><th>إجراء</th></tr>\n          ${d.payments.map(p => `<tr>\n            <td>${p.id}</td><td>${esc(p.user_identifier)}</td><td>${p.amount_egp} ج.م</td>\n            <td>${esc(p.sender_phone)}</td><td>${esc(p.reference_code)}</td><td>${statusBadge(p.status)}</td>\n            <td>${p.status === \'pending\' ? `<button onclick="reviewPayment(${p.id},\'approve\')">تفعيل</button> <button class="danger" onclick="reviewPayment(${p.id},\'reject\')">رفض</button>` : esc(p.admin_note || \'-\')}</td>\n          </tr>`).join(\'\')}\n        `;\n\n        document.getElementById(\'usersTable\').innerHTML = `\n          <tr><th>#</th><th>المعرف</th><th>الاسم</th><th>الحالة</th><th>الخطة</th><th>النقاط</th><th>إجراءات</th></tr>\n          ${d.users.map(u => `<tr>\n            <td>${u.id}</td><td>${esc(u.identifier)}</td><td>${esc(u.full_name || \'-\')}</td>\n            <td>${statusBadge(u.status)}</td><td>${esc(u.plan)}</td><td>${u.credits_balance}</td>\n            <td class="row">\n              ${u.status !== \'approved\' ? `<button onclick="updateUser(${u.id}, {status:\'approved\'})">موافقة</button>` : `<button class="sec" onclick="updateUser(${u.id}, {status:\'suspended\'})">إيقاف</button>`}\n              <button class="sec" onclick="updateUser(${u.id}, {credits_delta: 50})">+50 نقطة</button>\n            </td>\n          </tr>`).join(\'\')}\n        `;\n\n        document.getElementById(\'codesTable\').innerHTML = `\n          <tr><th>الكود</th><th>الخطة</th><th>الأيام</th><th>النقاط</th><th>الاستخدام</th><th>إرسال</th></tr>\n          ${d.codes.map(c => `<tr>\n            <td><code>${esc(c.code)}</code></td><td>${esc(c.plan)}</td><td>${c.duration_days}</td>\n            <td>${c.bonus_credits}</td><td>${c.used_count} / ${c.max_uses}</td>\n            <td class="row">\n              <button class="sec" onclick="navigator.clipboard?.writeText(\'${esc(c.code)}\');alert(\'تم نسخ الكود: ${esc(c.code)}\')">نسخ</button>\n              <a href="https://wa.me/?text=${encodeURIComponent(\'كود تفعيل Study Quest الخاص بك: \' + c.code + \' (المدة: \' + c.duration_days + \' يوم)\')}" target="_blank" style="color:#6ee7b7;font-weight:700;text-decoration:none">واتساب</a>\n            </td>\n          </tr>`).join(\'\')}\n        `;\n\n        document.getElementById(\'botsTable\').innerHTML = `\n          <tr><th>المنصة</th><th>المرسل</th><th>الرسالة</th><th>الرد</th><th>الوقت</th></tr>\n          ${d.bot_logs.map(b => `<tr><td>${esc(b.platform)}</td><td>${esc(b.sender_id)}</td><td>${esc(b.message_text)}</td><td>${esc(b.reply_text)}</td><td>${esc(b.created_at)}</td></tr>`).join(\'\')}\n        `;\n      } catch (e) {\n        msg.textContent = e.message;\n      }\n    }\n\n    async function updateUser(id, payload) {\n      await api(`/api/admin/users/${id}`, \'PATCH\', payload);\n      await loadOverview();\n    }\n\n    async function reviewPayment(id, action) {\n      await api(`/api/admin/payments/${id}/review`, \'POST\', { action, admin_note: action === \'approve\' ? \'تمت المراجعة والتفعيل\' : \'تعذر التحقق من التحويل\' });\n      await loadOverview();\n    }\n\n    async function createCode() {\n      const payload = {\n        code: document.getElementById(\'codeCustom\').value.trim() || null,\n        plan: document.getElementById(\'codePlan\').value,\n        duration_days: Number(document.getElementById(\'codeDays\').value || 30),\n        bonus_credits: Number(document.getElementById(\'codeCredits\').value || 250),\n        max_uses: Number(document.getElementById(\'codeMaxUses\').value || 1)\n      };\n      const res = await api(\'/api/admin/codes\', \'POST\', payload);\n      alert(\'تم إنشاء الكود: \' + res.code);\n      document.getElementById(\'codeCustom\').value = \'\';\n      await loadOverview();\n    }\n  </script>\n</body>\n</html>\n'
-DOWNLOAD_HTML = '<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n  <title>Study Quest 2.0 — التنزيل الرسمي وسياسة الخصوصية</title>\n  <style>\n    * { box-sizing: border-box; font-family: system-ui, -apple-system, \'Segoe UI\', Tahoma, sans-serif; }\n    body { margin: 0; background: #061419; color: #e2e8f0; padding: 24px 16px; line-height: 1.7; }\n    .wrap { max-width: 860px; margin: 0 auto; }\n    .card { background: #0f2129; border: 1px solid rgba(45, 212, 191, 0.25); border-radius: 20px; padding: 22px; margin-bottom: 18px; }\n    h1, h2 { color: #5eead4; margin-top: 0; }\n    .btn { display: inline-block; padding: 12px 22px; border-radius: 12px; background: #14b8a6; color: #042f2e; font-weight: 800; text-decoration: none; margin-left: 8px; }\n    .btn-wa { background: #10b981; color: #022c22; }\n    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }\n    .box { background: #071920; border: 1px solid #17303b; border-radius: 14px; padding: 14px; }\n  </style>\n</head>\n<body>\n  <div class="wrap">\n    <div class="card">\n      <h1>📚 Study Quest 2.0 — التطبيق التعليمي المتكامل</h1>\n      <p>خطة مذاكرة ذكية، قفل محاضرات، حارس تركيز، المصحف الشريف كاملًا دون إنترنت، مواقيت الصلاة والمؤذن، ومحرك Study Quest AI.</p>\n      <p>\n        <a id="dlBtn" class="btn" href="#">⬇️ تنزيل تطبيق Android (APK)</a>\n        <a class="btn btn-wa" href="https://wa.me/201060953477" target="_blank">💬 تواصل عبر واتساب</a>\n      </p>\n      <p id="dlNote" style="font-size:13px;color:#94a3b8"></p>\n    </div>\n\n    <div class="card">\n      <h2>💳 الباقات المعتمدة</h2>\n      <div class="grid">\n        <div class="box"><strong>تجربة مجانية (Trial)</strong><br/>يومان مجانًا + 10 نقاط AI للتجربة</div>\n        <div class="box"><strong>الباقة الشهرية (30 يومًا)</strong><br/>49 جنيهًا مصريًا — 250 نقطة AI</div>\n        <div class="box"><strong>الباقة السنوية (365 يومًا)</strong><br/>349 جنيهًا مصريًا — 3000 نقطة AI</div>\n      </div>\n      <p style="font-size:13px;color:#cbd5e1;margin-top:12px">فودافون كاش المعتمد: <strong>01028027199</strong> • واتساب التفعيل: <strong>01060953477</strong></p>\n    </div>\n\n    <div class="card" id="privacy">\n      <h2>🔒 سياسة الخصوصية وشروط الاستخدام</h2>\n      <p><strong>1. جمع البيانات:</strong> يجمع التطبيق أقل قدر ضروري من البيانات (الاسم، رقم الهاتف، سجل الاشتراكات واستهلاك نقاط الذكاء الاصطناعي) لتشغيل الحساب وتأمينه.</p>\n      <p><strong>2. حماية كلمات المرور:</strong> تُحفظ كلمات المرور مشفرة بخوارزمية PBKDF2-SHA256 على الخادم ولا يتم تداولها كنص صريح أو إرسالها عبر واتساب.</p>\n      <p><strong>3. حذف الحساب:</strong> يحق للطالب حذف حسابه وجميع بياناته نهائيًا في أي وقت من داخل تبويب «الحساب والذكاء» في التطبيق.</p>\n      <p><strong>4. شروط الاستخدام:</strong> الحساب مخصص لجهاز واحد فقط في كل مرة، وتُفعل الاشتراكات من تاريخ التفعيل الفعلي بعد التحقق من الدفع أو الكود.</p>\n    </div>\n  </div>\n  <script>\n    fetch(\'/api/health\').then(r => r.json()).then(d => {\n      const btn = document.getElementById(\'dlBtn\');\n      const note = document.getElementById(\'dlNote\');\n      if (d.apk_download_url) {\n        btn.href = d.apk_download_url;\n      } else {\n        btn.style.opacity = \'0.6\';\n        note.textContent = \'سيظهر رابط التنزيل المباشر هنا فور ضبط APK_DOWNLOAD_URL في إعدادات الخادم.\';\n      }\n    }).catch(() => {});\n  </script>\n</body>\n</html>\n'
-
-# === CONFIG ===
-import os
-from pathlib import Path
-
-try:
-    from dotenv import load_dotenv
-    load_dotenv(Path(__file__).resolve().parent / ".env")
-except ImportError:
-    pass
-
-
-def _as_bool(val: str, default: bool = False) -> bool:
-    if val is None:
-        return default
-    return val.strip().lower() in ("1", "true", "yes", "on")
-
-
-class Settings:
-    DEV_MODE: bool = _as_bool(os.getenv("DEV_MODE"), True)
-    PORT: int = int(os.getenv("PORT", "8000"))
-    DATABASE_PATH: str = os.getenv(
-        "DATABASE_PATH",
-        str(Path(__file__).resolve().parent / "study_quest.db"),
-    )
-    CORS_ORIGINS: list[str] = [
-        o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()
-    ]
-
-    ADMIN_API_KEY: str = os.getenv("ADMIN_API_KEY", "change-this-strong-admin-key-immediately")
-    APP_SECRET: str = os.getenv("APP_SECRET", "change-this-app-secret-immediately")
-
-    REQUIRE_ADMIN_APPROVAL: bool = _as_bool(os.getenv("REQUIRE_ADMIN_APPROVAL"), False)
-    REQUIRE_ACCESS_GATE: bool = _as_bool(os.getenv("REQUIRE_ACCESS_GATE"), True)
-    ENABLE_FREE_TRIAL: bool = _as_bool(os.getenv("ENABLE_FREE_TRIAL"), True)
-    FREE_TRIAL_DAYS: int = int(os.getenv("FREE_TRIAL_DAYS", "2"))
-    SINGLE_DEVICE_ONLY: bool = _as_bool(os.getenv("SINGLE_DEVICE_ONLY"), True)
-    DEFAULT_FREE_CREDITS: int = int(os.getenv("DEFAULT_FREE_CREDITS", "10"))
-    AI_COST_PER_MESSAGE: int = int(os.getenv("AI_COST_PER_MESSAGE", "1"))
-    AI_DAILY_CREDIT_LIMIT: int = int(os.getenv("AI_DAILY_CREDIT_LIMIT", "30"))
-
-    OWNER_WHATSAPP_NUMBER: str = os.getenv("OWNER_WHATSAPP_NUMBER", "201060953477").strip().lstrip("+")
-    VODAFONE_CASH_NUMBER: str = os.getenv("VODAFONE_CASH_NUMBER", "01028027199")
-    VODAFONE_CASH_INSTRUCTIONS: str = os.getenv(
-        "VODAFONE_CASH_INSTRUCTIONS",
-        "افتح واتساب (01060953477) للتواصل وتأكيد الدفع كاش أو حوّل على فودافون كاش (01028027199) ثم أرسل رقم العملية للمراجعة والتفعيل.",
-    )
-    PRO_MONTHLY_PRICE_EGP: int = int(os.getenv("PRO_MONTHLY_PRICE_EGP", "49"))
-    PRO_MONTHLY_CREDITS: int = int(os.getenv("PRO_MONTHLY_CREDITS", "250"))
-    PRO_ANNUAL_PRICE_EGP: int = int(os.getenv("PRO_ANNUAL_PRICE_EGP", "349"))
-    PRO_ANNUAL_CREDITS: int = int(os.getenv("PRO_ANNUAL_CREDITS", "3000"))
-
-    ADMIN_TELEGRAM_CHAT_ID: str = os.getenv("ADMIN_TELEGRAM_CHAT_ID", "").strip()
-    ADMIN_NOTIFY_WEBHOOK_URL: str = os.getenv("ADMIN_NOTIFY_WEBHOOK_URL", "").strip()
-
-    AI_PROVIDER: str = os.getenv("AI_PROVIDER", "gemini").strip().lower()
-    AI_API_KEY: str = os.getenv("AI_API_KEY", "").strip()
-    AI_MODEL: str = os.getenv("AI_MODEL", "gemini-3.8-flash
-").strip()
-    AI_BASE_URL: str = os.getenv("AI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
-
-    OTP_DELIVERY_MODE: str = os.getenv("OTP_DELIVERY_MODE", "console").strip().lower()
-    OTP_WEBHOOK_URL: str = os.getenv("OTP_WEBHOOK_URL", "").strip()
-    OTP_WEBHOOK_TOKEN: str = os.getenv("OTP_WEBHOOK_TOKEN", "").strip()
-
-    WHATSAPP_VERIFY_TOKEN: str = os.getenv("WHATSAPP_VERIFY_TOKEN", "study-quest-wa-verify").strip()
-    WHATSAPP_ACCESS_TOKEN: str = os.getenv("WHATSAPP_ACCESS_TOKEN", "").strip()
-    WHATSAPP_PHONE_NUMBER_ID: str = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "").strip()
-    WHATSAPP_APP_SECRET: str = os.getenv("WHATSAPP_APP_SECRET", "").strip()
-
-    TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    TELEGRAM_WEBHOOK_SECRET: str = os.getenv("TELEGRAM_WEBHOOK_SECRET", "study-quest-tg-secret").strip()
-    APK_DOWNLOAD_URL: str = os.getenv("APK_DOWNLOAD_URL", "").strip()
-
-
-settings = Settings()
-
-
-# === DATABASE ===
-import sqlite3
-from contextlib import contextmanager
-from datetime import datetime, timezone
-from pathlib import Path
-from typing import Iterator
-
-
-
-def utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def get_connection() -> sqlite3.Connection:
-    db_path = Path(settings.DATABASE_PATH)
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path), check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA foreign_keys=ON;")
-    return conn
-
-
-@contextmanager
-def db_session() -> Iterator[sqlite3.Connection]:
-    conn = get_connection()
-    try:
-        yield conn
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
-
-
-def init_db() -> None:
-    with db_session() as conn:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                identifier TEXT NOT NULL UNIQUE,
-                full_name TEXT NOT NULL DEFAULT '',
-                password_hash TEXT NOT NULL DEFAULT '',
-                accepted_terms INTEGER NOT NULL DEFAULT 0,
-                status TEXT NOT NULL DEFAULT 'pending_approval',
-                plan TEXT NOT NULL DEFAULT 'free',
-                subscription_expires_at TEXT,
-                trial_expires_at TEXT,
-                credits_balance INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL,
-                approved_at TEXT
-            );
-
-            CREATE TABLE IF NOT EXISTS otp_codes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                identifier TEXT NOT NULL,
-                code_hash TEXT NOT NULL,
-                expires_at TEXT NOT NULL,
-                attempts INTEGER NOT NULL DEFAULT 0,
-                consumed INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS sessions (
-                token_hash TEXT PRIMARY KEY,
-                user_id INTEGER NOT NULL,
-                device_name TEXT NOT NULL DEFAULT '',
-                expires_at TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-            );
-
-            CREATE TABLE IF NOT EXISTS activation_codes (
-                code TEXT PRIMARY KEY,
-                plan TEXT NOT NULL DEFAULT 'pro',
-                duration_days INTEGER NOT NULL DEFAULT 30,
-                bonus_credits INTEGER NOT NULL DEFAULT 250,
-                max_uses INTEGER NOT NULL DEFAULT 1,
-                used_count INTEGER NOT NULL DEFAULT 0,
-                is_active INTEGER NOT NULL DEFAULT 1,
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS vodafone_cash_payments (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                amount_egp INTEGER NOT NULL,
-                sender_phone TEXT NOT NULL,
-                reference_code TEXT NOT NULL UNIQUE,
-                note TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'pending',
-                plan_granted TEXT NOT NULL DEFAULT 'pro',
-                duration_days INTEGER NOT NULL DEFAULT 30,
-                credits_granted INTEGER NOT NULL DEFAULT 250,
-                admin_note TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL,
-                reviewed_at TEXT,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-            );
-
-            CREATE TABLE IF NOT EXISTS credit_transactions (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                delta INTEGER NOT NULL,
-                reason TEXT NOT NULL,
-                balance_after INTEGER NOT NULL,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-            );
-
-            CREATE TABLE IF NOT EXISTS ai_messages (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                role TEXT NOT NULL,
-                content TEXT NOT NULL,
-                model TEXT NOT NULL DEFAULT '',
-                credits_used INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-            );
-
-            CREATE TABLE IF NOT EXISTS bot_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                platform TEXT NOT NULL,
-                sender_id TEXT NOT NULL,
-                message_text TEXT NOT NULL,
-                reply_text TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS support_tickets (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                subject TEXT NOT NULL,
-                message TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open',
-                admin_reply TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL,
-                updated_at TEXT,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-            );
-
-            CREATE TABLE IF NOT EXISTS audit_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                actor TEXT NOT NULL,
-                action TEXT NOT NULL,
-                target TEXT NOT NULL DEFAULT '',
-                details TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL
-            );
-            """
-        )
-
-
-# === AI SERVICE ===
-import httpx
-
-SYSTEM_PROMPT = (
-    "أنت المساعد الذكي داخل تطبيق Study Quest لمساعدة الطلاب في المذاكرة. "
-    "أجب بالعربية الواضحة والمختصرة، واشرح المفاهيم خطوة بخطوة، واقترح أسئلة مراجعة عملية عند الحاجة."
-)
-
-
-class AIProviderError(Exception):
-    pass
-
-
-async def generate_study_reply(prompt: str, history: list[dict[str, str]] | None = None) -> tuple[str, str]:
-    if not settings.AI_API_KEY:
-        raise AIProviderError("مفتاح الذكاء الاصطناعي AI_API_KEY غير مضبوط في إعدادات الخادم (.env).")
-
-    provider = settings.AI_PROVIDER
-    model = settings.AI_MODEL
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-    if history:
-        for item in history[-6:]:
-            role = item.get("role", "user")
-            if role in ("user", "assistant") and item.get("content"):
-                messages.append({"role": role, "content": item["content"]})
-    messages.append({"role": "user", "content": prompt})
-
-    async with httpx.AsyncClient(timeout=45.0) as client:
-        if provider == "gemini":
-            url = (
-                f"https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{model}:generateContent?key={settings.AI_API_KEY}"
-            )
-            contents = []
-            for m in messages:
-                if m["role"] == "system":
-                    continue
-                contents.append({
-                    "role": "model" if m["role"] == "assistant" else "user",
-                    "parts": [{"text": m["content"]}],
-                })
-            payload = {
-                "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-                "contents": contents,
-                "generationConfig": {"temperature": 0.5, "maxOutputTokens": 1200},
-            }
-            resp = await client.post(url, json=payload)
-            if resp.status_code >= 400:
-                raise AIProviderError(f"خطأ من مزود Gemini ({resp.status_code}): {resp.text[:300]}")
-            data = resp.json()
-            candidates = data.get("candidates") or []
-            if not candidates:
-                raise AIProviderError("لم يرجع Gemini أي إجابة.")
-            parts = candidates[0].get("content", {}).get("parts", [])
-            text = "".join(p.get("text", "") for p in parts).strip()
-            if not text:
-                raise AIProviderError("الرد النصي من Gemini فارغ.")
-            return text, model
-
-        base_url = settings.AI_BASE_URL
-        if provider == "groq":
-            base_url = "https://api.groq.com/openai/v1"
-        elif provider == "openai":
-            base_url = "https://api.openai.com/v1"
-
-        url = f"{base_url}/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {settings.AI_API_KEY}",
-            "Content-Type": "application/json",
-        }
-        payload = {
-            "model": model,
-            "messages": messages,
-            "temperature": 0.5,
-            "max_tokens": 1200,
-        }
-        resp = await client.post(url, headers=headers, json=payload)
-        if resp.status_code >= 400:
-            raise AIProviderError(f"خطأ من مزود الذكاء الاصطناعي ({resp.status_code}): {resp.text[:300]}")
-        data = resp.json()
-        choices = data.get("choices") or []
-        if not choices:
-            raise AIProviderError("لم يرجع المزود أي إجابة.")
-        text = (choices[0].get("message", {}).get("content") or "").strip()
-        if not text:
-            raise AIProviderError("الإجابة النصية فارغة.")
-        return text, model
-
-
-# === BOTS & NOTIFICATIONS ===
-import hashlib
-import hmac
-from datetime import datetime, timedelta, timezone
-import httpx
-
-
-
-def verify_whatsapp_signature(raw_body: bytes, signature_header: str | None) -> bool:
-    if not settings.WHATSAPP_APP_SECRET:
-        return True
-    if not signature_header or not signature_header.startswith("sha256="):
-        return False
-    expected = "sha256=" + hmac.new(
-        settings.WHATSAPP_APP_SECRET.encode("utf-8"),
-        raw_body,
-        hashlib.sha256,
-    ).hexdigest()
-    return hmac.compare_digest(expected, signature_header.strip())
-
-
-async def build_bot_reply(user_text: str) -> str:
-    txt = (user_text or "").strip()
-    if not txt:
-        return "أهلاً بك في Study Quest! أرسل سؤالك الدراسي أو اكتب «دفع» لمعرفة تفاصيل الاشتراك."
-    payment_keywords = ("دفع", "كاش", "فودافون", "سعر", "اشتراك", "باقة", "تفعيل", "كود", "شحن", "study quest")
-    low = txt.lower()
-    if any(k in low for k in payment_keywords):
-        return (
-            f"أهلاً بك في Study Quest 📚✨\n\n"
-            f"💳 تفاصيل الاشتراك والدفع:\n"
-            f"• الباقة الشهرية (30 يومًا): {settings.PRO_MONTHLY_PRICE_EGP} ج.م (تشمل {settings.PRO_MONTHLY_CREDITS} نقطة AI).\n"
-            f"• الباقة السنوية (365 يومًا): {settings.PRO_ANNUAL_PRICE_EGP} ج.م (تشمل {settings.PRO_ANNUAL_CREDITS} نقطة AI).\n"
-            f"• رقم فودافون كاش للتحويل: {settings.VODAFONE_CASH_NUMBER}\n\n"
-            f"📌 خطوات التفعيل السريعة:\n"
-            f"1) حوّل المبلغ على رقم فودافون كاش أعلاه (أو ادفع كاش حسب الاتفاق).\n"
-            f"2) أرسل هنا صورة التحويل أو رقم العملية، أو سجّلها داخل التطبيق من شاشة الدفع.\n"
-            f"3) سيتم مراجعة الدفع وتفعيل حسابك فورًا لتفتح معك كل المميزات تلقائيًا ✅"
-        )
-    if txt in ("/start", "/help", "مساعدة"):
-        return (
-            "أهلاً بك في بوت Study Quest 📚\n"
-            "• اكتب «دفع» أو «سعر» لمعرفة تفاصيل الاشتراك وفودافون كاش.\n"
-            "• أو أرسل أي سؤال دراسي وسأشرحه لك مباشرة."
-        )
-    if settings.AI_API_KEY:
-        try:
-            reply, _ = await generate_study_reply(txt)
-            return reply
-        except AIProviderError:
-            pass
-    return (
-        f"تم استلام رسالتك في Study Quest: «{txt[:120]}».\n"
-        "لتفعيل الردود الذكية التلقائية على البوت، تأكد من ضبط AI_API_KEY في إعدادات الخادم."
-    )
-
-
-async def send_whatsapp_message(to_phone: str, text: str) -> bool:
-    if not settings.WHATSAPP_ACCESS_TOKEN or not settings.WHATSAPP_PHONE_NUMBER_ID:
-        return False
-    url = f"https://graph.facebook.com/v20.0/{settings.WHATSAPP_PHONE_NUMBER_ID}/messages"
-    headers = {
-        "Authorization": f"Bearer {settings.WHATSAPP_ACCESS_TOKEN}",
-        "Content-Type": "application/json",
-    }
-    payload = {
-        "messaging_product": "whatsapp",
-        "to": to_phone,
-        "type": "text",
-        "text": {"body": text[:4000]},
-    }
-    async with httpx.AsyncClient(timeout=20.0) as client:
-        resp = await client.post(url, headers=headers, json=payload)
-        return resp.status_code < 400
-
-
-async def send_telegram_message(chat_id: int | str, text: str, reply_markup: dict | None = None) -> bool:
-    if not settings.TELEGRAM_BOT_TOKEN:
-        return False
-    url = f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}/sendMessage"
-    payload: dict = {"chat_id": chat_id, "text": text[:4000]}
-    if reply_markup:
-        payload["reply_markup"] = reply_markup
-    async with httpx.AsyncClient(timeout=20.0) as client:
-        resp = await client.post(url, json=payload)
-        return resp.status_code < 400
-
-
-async def answer_telegram_callback(callback_query_id: str, text: str) -> None:
-    if not settings.TELEGRAM_BOT_TOKEN:
-        return
-    url = f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}/answerCallbackQuery"
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        await client.post(url, json={"callback_query_id": callback_query_id, "text": text, "show_alert": True})
-
-
-async def notify_admin_new_user(user: dict) -> None:
-    msg = (
-        f"🚨 مستخدم جديد دخل Study Quest\n"
-        f"• رقم الحساب: #{user['id']}\n"
-        f"• الاسم: {user.get('full_name') or 'غير مذكور'}\n"
-        f"• الهاتف/المعرف: {user['identifier']}\n"
-        f"• الحالة: {user['status']}"
-    )
-    print(f"[Admin Notify] {msg}")
-    if settings.ADMIN_TELEGRAM_CHAT_ID and settings.TELEGRAM_BOT_TOKEN:
-        kb = {
-            "inline_keyboard": [[
-                {"text": "✅ قبول المستخدم", "callback_data": f"approve_user:{user['id']}"},
-                {"text": "❌ رفض", "callback_data": f"reject_user:{user['id']}"},
-            ]]
-        }
-        await send_telegram_message(settings.ADMIN_TELEGRAM_CHAT_ID, msg, reply_markup=kb)
-    if settings.ADMIN_NOTIFY_WEBHOOK_URL:
-        try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                await client.post(settings.ADMIN_NOTIFY_WEBHOOK_URL, json={"event": "new_user", "user": user, "text": msg})
-        except Exception:
-            pass
-
-
-async def notify_admin_new_payment(user_identifier: str, payment_id: int, amount_egp: int, sender_phone: str, ref: str) -> None:
-    msg = (
-        f"💰 طلب دفع كاش / فودافون كاش جديد\n"
-        f"• رقم الطلب: #{payment_id}\n"
-        f"• المستخدم: {user_identifier}\n"
-        f"• المبلغ: {amount_egp} ج.م\n"
-        f"• رقم المحفظة: {sender_phone}\n"
-        f"• المرجع: {ref}"
-    )
-    print(f"[Admin Notify] {msg}")
-    if settings.ADMIN_TELEGRAM_CHAT_ID and settings.TELEGRAM_BOT_TOKEN:
-        kb = {
-            "inline_keyboard": [[
-                {"text": "✅ تفعيل الدفع والباقة", "callback_data": f"approve_pay:{payment_id}"},
-                {"text": "❌ رفض الدفع", "callback_data": f"reject_pay:{payment_id}"},
-            ]]
-        }
-        await send_telegram_message(settings.ADMIN_TELEGRAM_CHAT_ID, msg, reply_markup=kb)
-    if settings.ADMIN_NOTIFY_WEBHOOK_URL:
-        try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                await client.post(settings.ADMIN_NOTIFY_WEBHOOK_URL, json={"event": "new_payment", "payment_id": payment_id, "text": msg})
-        except Exception:
-            pass
-
-
-def handle_admin_telegram_callback(chat_id: str, data: str) -> str:
-    if settings.ADMIN_TELEGRAM_CHAT_ID and str(chat_id) != str(settings.ADMIN_TELEGRAM_CHAT_ID):
-        return "غير مصرح لك بتنفيذ هذا الإجراء."
-    if ":" not in data:
-        return "أمر غير معروف."
-    action, raw_id = data.split(":", 1)
-    try:
-        target_id = int(raw_id)
-    except ValueError:
-        return "معرف غير صالح."
-
-    now_iso = utc_now_iso()
-    with db_session() as conn:
-        if action in ("approve_user", "reject_user"):
-            new_status = "approved" if action == "approve_user" else "rejected"
-            u = conn.execute("SELECT * FROM users WHERE id = ?", (target_id,)).fetchone()
-            if not u:
-                return "المستخدم غير موجود."
-            conn.execute(
-                "UPDATE users SET status = ?, approved_at = ? WHERE id = ?",
-                (new_status, now_iso if new_status == "approved" else u["approved_at"], target_id),
-            )
-            return f"✅ تم قبول المستخدم #{target_id}" if new_status == "approved" else f"❌ تم رفض المستخدم #{target_id}"
-
-        if action in ("approve_pay", "reject_pay"):
-            pay = conn.execute("SELECT * FROM vodafone_cash_payments WHERE id = ?", (target_id,)).fetchone()
-            if not pay:
-                return "طلب الدفع غير موجود."
-            if pay["status"] != "pending":
-                return "تمت مراجعة هذا الطلب مسبقًا."
-            if action == "reject_pay":
-                conn.execute(
-                    "UPDATE vodafone_cash_payments SET status = 'rejected', admin_note = 'تم الرفض من تيليجرام', reviewed_at = ? WHERE id = ?",
-                    (now_iso, target_id),
-                )
-                return f"❌ تم رفض الدفع #{target_id}"
-            user = conn.execute("SELECT * FROM users WHERE id = ?", (pay["user_id"],)).fetchone()
-            now = datetime.now(timezone.utc)
-            base_dt = now
-            if user["subscription_expires_at"]:
-                try:
-                    parsed = datetime.fromisoformat(user["subscription_expires_at"])
-                    if parsed > now:
-                        base_dt = parsed
-                except ValueError:
-                    pass
-            new_exp = (base_dt + timedelta(days=pay["duration_days"])).isoformat()
-            new_credits = user["credits_balance"] + pay["credits_granted"]
-            conn.execute(
-                "UPDATE users SET status = 'approved', approved_at = COALESCE(approved_at, ?), plan = ?, subscription_expires_at = ?, credits_balance = ? WHERE id = ?",
-                (now_iso, pay["plan_granted"], new_exp, new_credits, user["id"]),
-            )
-            conn.execute(
-                "INSERT INTO credit_transactions (user_id, delta, reason, balance_after, created_at) VALUES (?, ?, ?, ?, ?)",
-                (user["id"], pay["credits_granted"], f"تفعيل فودافون كاش #{target_id} (تيليجرام)", new_credits, now_iso),
-            )
-            conn.execute(
-                "UPDATE vodafone_cash_payments SET status = 'approved', admin_note = 'تم التفعيل من تيليجرام', reviewed_at = ? WHERE id = ?",
-                (now_iso, target_id),
-            )
-            return f"✅ تم تفعيل الدفع #{target_id} للمستخدم #{user['id']}"
-    return "أمر غير مدعوم."
-
-
-def log_bot_interaction(platform: str, sender_id: str, message_text: str, reply_text: str) -> None:
-    with db_session() as conn:
-        conn.execute(
-            "INSERT INTO bot_logs (platform, sender_id, message_text, reply_text, created_at) VALUES (?, ?, ?, ?, ?)",
-            (platform, sender_id, message_text, reply_text, utc_now_iso()),
-        )
-
-
-# === FASTAPI APP ===
 import hashlib
 import hmac
 import secrets
@@ -554,9 +8,25 @@ from typing import Optional
 import httpx
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
+from ai_service import AIProviderError, generate_study_reply
+from bots import (
+    answer_telegram_callback,
+    build_bot_reply,
+    handle_admin_telegram_callback_rich,
+    handle_admin_telegram_message,
+    log_bot_interaction,
+    notify_admin_new_payment,
+    notify_admin_new_ticket,
+    notify_admin_new_user,
+    send_telegram_message,
+    send_whatsapp_message,
+    verify_whatsapp_signature,
+)
+from config import settings
+from database import db_session, init_db, utc_now_iso
 
 app = FastAPI(title="Study Quest 2.0 Backend API", version="2.0.0")
 
@@ -733,7 +203,16 @@ class VodafoneCashBody(BaseModel):
 
 class AiChatBody(BaseModel):
     prompt: str = Field(..., min_length=1, max_length=4000)
-    mode: str = Field(default="explain", pattern="^(explain|summarize|quiz|anki)$")
+    mode: str = Field(default="explain", pattern="^(explain|summarize|quiz|anki|solve_image)$")
+    image_base64: str | None = Field(default=None, max_length=2_500_000)
+    image_mime: str = Field(default="image/jpeg", max_length=64)
+
+
+class LeaderboardSyncBody(BaseModel):
+    stage: str = Field(default="secondary", pattern="^(primary|prep|secondary|university|postgrad)$")
+    weekly_xp: int = Field(default=0, ge=0, le=100000)
+    total_xp: int = Field(default=0, ge=0, le=1000000)
+    opt_in: bool = True
 
 
 class SupportTicketBody(BaseModel):
@@ -770,7 +249,8 @@ class AdminReplyTicketBody(BaseModel):
 @app.get("/", response_class=HTMLResponse)
 @app.get("/download", response_class=HTMLResponse)
 def download_page():
-    return HTMLResponse(DOWNLOAD_HTML)
+    html_path = Path(__file__).resolve().parent / "download.html"
+    return HTMLResponse(html_path.read_text(encoding="utf-8"))
 
 
 @app.get("/api/health")
@@ -1089,13 +569,14 @@ def my_payments(user=Depends(get_current_user)):
 
 # ---------- Support Tickets ----------
 @app.post("/api/support")
-def create_support_ticket(body: SupportTicketBody, user=Depends(get_current_user)):
+async def create_support_ticket(body: SupportTicketBody, user=Depends(get_current_user)):
     with db_session() as conn:
         cur = conn.execute(
             "INSERT INTO support_tickets (user_id, subject, message, status, created_at) VALUES (?, ?, ?, 'open', ?)",
             (user["id"], body.subject.strip(), body.message.strip(), utc_now_iso()),
         )
         tid = cur.lastrowid
+    await notify_admin_new_ticket(tid, user["identifier"], body.subject.strip(), body.message.strip())
     return {"ok": True, "ticket_id": tid, "message": "تم إرسال رسالة الدعم للإدارة."}
 
 
@@ -1146,7 +627,7 @@ async def ai_chat(body: AiChatBody, user=Depends(get_current_user)):
         history = [{"role": r["role"], "content": r["content"]} for r in reversed(history_rows)]
 
     try:
-        reply_text, model_used = await generate_study_reply(prompt, history)
+        reply_text, model_used = await generate_study_reply(prompt, history, image_base64=body.image_base64, image_mime=body.image_mime)
     except AIProviderError as exc:
         with db_session() as conn:
             conn.execute("UPDATE users SET credits_balance = credits_balance + ? WHERE id = ?", (cost, user["id"]))
@@ -1168,6 +649,97 @@ async def ai_chat(body: AiChatBody, user=Depends(get_current_user)):
         )
 
     return {"ok": True, "reply": reply_text, "model": model_used, "credits_used": cost, "credits_balance": new_bal}
+
+
+
+
+# ---------- Weekly Stage Leaderboard ----------
+@app.post("/api/leaderboard/sync")
+def sync_leaderboard(body: LeaderboardSyncBody, user=Depends(get_current_user)):
+    with db_session() as conn:
+        conn.execute(
+            """
+            UPDATE users
+            SET study_stage = ?, weekly_xp = ?, total_xp = ?, leaderboard_opt_in = ?
+            WHERE id = ?
+            """,
+            (body.stage, body.weekly_xp, body.total_xp, 1 if body.opt_in else 0, user["id"]),
+        )
+    return {"ok": True}
+
+
+@app.get("/api/leaderboard")
+def get_leaderboard(stage: str = "secondary", user=Depends(get_current_user)):
+    if stage not in ("primary", "prep", "secondary", "university", "postgrad"):
+        stage = "secondary"
+    with db_session() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, full_name, weekly_xp, total_xp, study_stage
+            FROM users
+            WHERE status = 'approved' AND leaderboard_opt_in = 1 AND study_stage = ?
+            ORDER BY weekly_xp DESC, total_xp DESC, id ASC
+            LIMIT 15
+            """,
+            (stage,),
+        ).fetchall()
+        me_row = conn.execute(
+            "SELECT id, full_name, weekly_xp, total_xp, study_stage FROM users WHERE id = ?",
+            (user["id"],),
+        ).fetchone()
+    entries = [
+        {
+            "rank": idx + 1,
+            "name": (r["full_name"] or "طالب مجتهد").strip(),
+            "weekly_xp": int(r["weekly_xp"] or 0),
+            "total_xp": int(r["total_xp"] or 0),
+            "is_me": r["id"] == user["id"],
+        }
+        for idx, r in enumerate(rows)
+    ]
+    return {
+        "ok": True,
+        "stage": stage,
+        "entries": entries,
+        "me": {
+            "name": (me_row["full_name"] or "أنت").strip() if me_row else "أنت",
+            "weekly_xp": int(me_row["weekly_xp"] or 0) if me_row else 0,
+            "total_xp": int(me_row["total_xp"] or 0) if me_row else 0,
+        },
+    }
+
+
+
+
+class ReferralRedeemBody(BaseModel):
+    code: str = Field(..., min_length=4, max_length=32)
+
+
+@app.get("/api/referral/me")
+def get_my_referral(user=Depends(get_current_user)):
+    code = (user["referral_code"] if "referral_code" in user.keys() else "") or f"SQ{int(user['id']) + 1000}"
+    with db_session() as conn:
+        if not (user["referral_code"] if "referral_code" in user.keys() else ""):
+            conn.execute("UPDATE users SET referral_code = ? WHERE id = ?", (code, user["id"]))
+        invited_count = conn.execute("SELECT COUNT(*) FROM users WHERE referred_by = ?", (code,)).fetchone()[0]
+    return {"ok": True, "referral_code": code, "invited_count": int(invited_count)}
+
+
+@app.post("/api/referral/redeem")
+def redeem_referral(body: ReferralRedeemBody, user=Depends(get_current_user)):
+    target_code = body.code.strip().upper()
+    my_code = (user["referral_code"] if "referral_code" in user.keys() else "") or f"SQ{int(user['id']) + 1000}"
+    if target_code == my_code:
+        raise HTTPException(status_code=400, detail="لا يمكنك استخدام كود الدعوة الخاص بك.")
+    if user["referred_by"] if "referred_by" in user.keys() else "":
+        raise HTTPException(status_code=400, detail="تم تفعيل كود دعوة لهذا الحساب مسبقًا.")
+    with db_session() as conn:
+        inviter = conn.execute("SELECT id, credits_balance FROM users WHERE referral_code = ?", (target_code,)).fetchone()
+        if not inviter:
+            raise HTTPException(status_code=404, detail="كود الدعوة غير موجود.")
+        conn.execute("UPDATE users SET referred_by = ?, credits_balance = credits_balance + 15 WHERE id = ?", (target_code, user["id"]))
+        conn.execute("UPDATE users SET credits_balance = credits_balance + 15 WHERE id = ?", (inviter["id"],))
+    return {"ok": True, "message": "تم تفعيل كود الدعوة وإضافة 15 نقطة مجانية لك ولصديقك!"}
 
 
 # ---------- WhatsApp & Telegram Webhooks ----------
@@ -1213,10 +785,10 @@ async def telegram_incoming(request: Request, x_telegram_bot_api_secret_token: O
     if cq:
         cq_id = cq.get("id", "")
         chat_id = ((cq.get("message") or {}).get("chat") or {}).get("id", "")
-        result_text = handle_admin_telegram_callback(str(chat_id), cq.get("data", ""))
-        await answer_telegram_callback(cq_id, result_text)
+        result_text, markup = handle_admin_telegram_callback_rich(str(chat_id), cq.get("data", ""))
+        await answer_telegram_callback(cq_id, result_text[:180])
         if chat_id:
-            await send_telegram_message(chat_id, result_text)
+            await send_telegram_message(chat_id, result_text, reply_markup=markup)
         return {"ok": True, "callback": result_text}
     msg = update.get("message") or update.get("edited_message")
     if not msg:
@@ -1224,8 +796,13 @@ async def telegram_incoming(request: Request, x_telegram_bot_api_secret_token: O
     chat_id = (msg.get("chat") or {}).get("id")
     text = msg.get("text") or ""
     if chat_id and text:
-        reply = await build_bot_reply(text)
-        await send_telegram_message(chat_id, reply)
+        admin_res = handle_admin_telegram_message(chat_id, text)
+        if admin_res is not None:
+            reply, markup = admin_res
+            await send_telegram_message(chat_id, reply, reply_markup=markup)
+        else:
+            reply = await build_bot_reply(text)
+            await send_telegram_message(chat_id, reply)
         log_bot_interaction("telegram", str(chat_id), text, reply)
     return {"ok": True}
 
@@ -1233,7 +810,17 @@ async def telegram_incoming(request: Request, x_telegram_bot_api_secret_token: O
 # ---------- Admin Dashboard & API ----------
 @app.get("/admin", response_class=HTMLResponse)
 def admin_ui():
-    return HTMLResponse(ADMIN_HTML)
+    html_path = Path(__file__).resolve().parent / "admin.html"
+    return HTMLResponse(html_path.read_text(encoding="utf-8"))
+
+
+
+@app.get("/api/admin/export-db", dependencies=[Depends(require_admin)])
+def admin_export_db():
+    db_file = Path(settings.DATABASE_PATH)
+    if not db_file.exists():
+        raise HTTPException(status_code=404, detail="ملف قاعدة البيانات غير موجود.")
+    return FileResponse(path=str(db_file), filename="study_quest_backup.db", media_type="application/octet-stream")
 
 
 @app.get("/api/admin/overview", dependencies=[Depends(require_admin)])
