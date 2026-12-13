@@ -1,4 +1,3 @@
-```python
 import httpx
 from config import settings
 
@@ -109,4 +108,3 @@ async def generate_study_reply(
         if not text:
             raise AIProviderError("الإجابة النصية فارغة.")
         return text, model
-```
