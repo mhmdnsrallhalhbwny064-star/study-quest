@@ -145,10 +145,10 @@ def handle_admin_telegram_reply_to_message(chat_id: int | str, replied_text: str
     m_ticket = re.search(r"تذكرة دعم جديدة #(\d+)", replied_text)
     if m_ticket:
         return handle_admin_telegram_message(chat_id, f"/reply {m_ticket.group(1)} {reply_text.strip()}")
-    m_user = re.search(r"رقم الحساب:\s*#(\d+)", replied_text)
-     if m_user:
+        m_user = re.search(r"رقم الحساب:\s*#(\d+)", replied_text)
+    if m_user:
         return handle_admin_telegram_message(chat_id, f"/msg {m_user.group(1)} {reply_text.strip()}")
-     if "الإعلان العام" in replied_text:
+    if "الإعلان العام" in replied_text:
         return handle_admin_telegram_message(chat_id, f"/announce {reply_text.strip()}")
     return None
    
