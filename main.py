@@ -13,14 +13,19 @@ from pydantic import BaseModel, Field
 
 from ai_service import AIProviderError, generate_study_reply
 from bots import (
+    answer_messages_callback,
     answer_telegram_callback,
     build_bot_reply,
     handle_admin_telegram_callback_rich,
     handle_admin_telegram_message,
+    handle_admin_telegram_reply_to_message,
     log_bot_interaction,
     notify_admin_new_payment,
     notify_admin_new_ticket,
     notify_admin_new_user,
+    build_users_csv_bytes,
+    send_telegram_document,
+    send_messages_bot_message,
     send_telegram_message,
     send_whatsapp_message,
     verify_whatsapp_signature,
@@ -197,7 +202,7 @@ class VodafoneCashBody(BaseModel):
     amount_egp: int = Field(..., ge=1, le=50000)
     sender_phone: str = Field(..., min_length=8, max_length=25)
     reference_code: str = Field(..., min_length=3, max_length=64)
-    plan_type: str = Field(default="monthly", pattern="^(monthly|annual)$")
+    plan_type: str = Field(default="monthly", pattern="^(monthly|bimonthly|quarterly|semiannual|annual)$")
     note: str = Field(default="", max_length=300)
 
 
@@ -243,8 +248,6 @@ class AdminReviewPaymentBody(BaseModel):
 class AdminReplyTicketBody(BaseModel):
     status: str = Field(default="resolved", pattern="^(open|in_progress|resolved)$")
     admin_reply: str = Field(..., min_length=2, max_length=2000)
-
-
 # ---------- Landing / Download Page & Health ----------
 @app.get("/", response_class=HTMLResponse)
 @app.get("/download", response_class=HTMLResponse)
@@ -457,8 +460,6 @@ def delete_my_account(user=Depends(get_current_user)):
         _write_audit(conn, f"user:{user['id']}", "delete_account", str(user["identifier"]))
         conn.execute("DELETE FROM users WHERE id = ?", (user["id"],))
     return {"ok": True, "message": "تم حذف حسابك وجميع بياناتك نهائيًا."}
-
-
 # ---------- Subscription & Activation Codes ----------
 @app.post("/api/subscription/redeem")
 def redeem_code(body: RedeemCodeBody, user=Depends(get_current_user)):
@@ -517,8 +518,14 @@ def vodafone_info():
 @app.post("/api/payments/vodafone-cash")
 def submit_vodafone_payment(body: VodafoneCashBody, background_tasks: BackgroundTasks, user=Depends(get_current_user)):
     ref = body.reference_code.strip().upper()
-    duration_days = 365 if body.plan_type == "annual" else 30
-    credits_granted = settings.PRO_ANNUAL_CREDITS if body.plan_type == "annual" else settings.PRO_MONTHLY_CREDITS
+    plan_map = {
+        "monthly": (30, settings.PRO_MONTHLY_CREDITS),
+        "bimonthly": (60, 600),
+        "quarterly": (90, 1000),
+        "semiannual": (180, 2000),
+        "annual": (365, max(4000, settings.PRO_ANNUAL_CREDITS)),
+    }
+    duration_days, credits_granted = plan_map.get(body.plan_type, (30, settings.PRO_MONTHLY_CREDITS))
     with db_session() as conn:
         exists = conn.execute("SELECT id FROM vodafone_cash_payments WHERE reference_code = ?", (ref,)).fetchone()
         if exists:
@@ -565,6 +572,35 @@ def my_payments(user=Depends(get_current_user)):
             (user["id"],),
         ).fetchall()
     return {"ok": True, "payments": [dict(r) for r in rows]}
+
+
+class AnnouncementBody(BaseModel):
+    message: str = Field(default="", max_length=2000)
+
+
+@app.get("/api/announcement")
+def get_announcement():
+    with db_session() as conn:
+        row = conn.execute("SELECT value, updated_at FROM app_settings WHERE key = 'global_announcement'").fetchone()
+    return {
+        "ok": True,
+        "message": row["value"] if row else "",
+        "updated_at": row["updated_at"] if row else "",
+    }
+
+
+@app.post("/api/admin/announcement", dependencies=[Depends(require_admin)])
+def set_announcement(body: AnnouncementBody):
+    msg = body.message.strip()
+    with db_session() as conn:
+        if not msg:
+            conn.execute("DELETE FROM app_settings WHERE key = 'global_announcement'")
+        else:
+            conn.execute(
+                "INSERT INTO app_settings (key, value, updated_at) VALUES ('global_announcement', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                (msg, utc_now_iso()),
+            )
+    return {"ok": True, "message": msg}
 
 
 # ---------- Support Tickets ----------
@@ -649,10 +685,6 @@ async def ai_chat(body: AiChatBody, user=Depends(get_current_user)):
         )
 
     return {"ok": True, "reply": reply_text, "model": model_used, "credits_used": cost, "credits_balance": new_bal}
-
-
-
-
 # ---------- Weekly Stage Leaderboard ----------
 @app.post("/api/leaderboard/sync")
 def sync_leaderboard(body: LeaderboardSyncBody, user=Depends(get_current_user)):
@@ -707,8 +739,6 @@ def get_leaderboard(stage: str = "secondary", user=Depends(get_current_user)):
             "total_xp": int(me_row["total_xp"] or 0) if me_row else 0,
         },
     }
-
-
 
 
 class ReferralRedeemBody(BaseModel):
@@ -786,6 +816,11 @@ async def telegram_incoming(request: Request, x_telegram_bot_api_secret_token: O
         cq_id = cq.get("id", "")
         chat_id = ((cq.get("message") or {}).get("chat") or {}).get("id", "")
         result_text, markup = handle_admin_telegram_callback_rich(str(chat_id), cq.get("data", ""))
+        if result_text == "__EXPORT_USERS_CSV__":
+            await answer_telegram_callback(cq_id, "جاري تجهيز ملف الطلاب...")
+            if chat_id:
+                await send_telegram_document(chat_id, "students_backup.csv", build_users_csv_bytes(), "📥 نسخة كاملة من جميع الطلاب المسجلين وبياناتهم")
+            return {"ok": True, "callback": "exported_csv"}
         await answer_telegram_callback(cq_id, result_text[:180])
         if chat_id:
             await send_telegram_message(chat_id, result_text, reply_markup=markup)
@@ -796,10 +831,16 @@ async def telegram_incoming(request: Request, x_telegram_bot_api_secret_token: O
     chat_id = (msg.get("chat") or {}).get("id")
     text = msg.get("text") or ""
     if chat_id and text:
-        admin_res = handle_admin_telegram_message(chat_id, text)
+        replied_txt = ((msg.get("reply_to_message") or {}).get("text")) or ""
+        admin_res = handle_admin_telegram_reply_to_message(chat_id, replied_txt, text) if (replied_txt and not text.startswith("/")) else None
+        if admin_res is None:
+            admin_res = handle_admin_telegram_message(chat_id, text)
         if admin_res is not None:
             reply, markup = admin_res
-            await send_telegram_message(chat_id, reply, reply_markup=markup)
+            if reply == "__EXPORT_USERS_CSV__":
+                await send_telegram_document(chat_id, "students_backup.csv", build_users_csv_bytes(), "📥 نسخة كاملة من جميع الطلاب المسجلين وبياناتهم")
+            else:
+                await send_telegram_message(chat_id, reply, reply_markup=markup)
         else:
             reply = await build_bot_reply(text)
             await send_telegram_message(chat_id, reply)
@@ -807,12 +848,47 @@ async def telegram_incoming(request: Request, x_telegram_bot_api_secret_token: O
     return {"ok": True}
 
 
+@app.post("/api/webhooks/telegram-messages")
+async def telegram_messages_incoming(request: Request, x_telegram_bot_api_secret_token: Optional[str] = Header(default=None)):
+    if settings.TELEGRAM_WEBHOOK_SECRET and x_telegram_bot_api_secret_token != settings.TELEGRAM_WEBHOOK_SECRET:
+        raise HTTPException(status_code=403, detail="رمز سري غير صالح لتيليجرام.")
+    update = await request.json()
+    cq = update.get("callback_query")
+    if cq:
+        cq_id = cq.get("id", "")
+        chat_id = ((cq.get("message") or {}).get("chat") or {}).get("id", "")
+        result_text, markup = handle_admin_telegram_callback_rich(str(chat_id), cq.get("data", ""))
+        await answer_messages_callback(cq_id, result_text[:180])
+        if chat_id and result_text != "__EXPORT_USERS_CSV__":
+            await send_messages_bot_message(chat_id, result_text, reply_markup=markup)
+        return {"ok": True}
+    msg = update.get("message") or update.get("edited_message")
+    if not msg:
+        return {"ok": True, "ignored": True}
+    chat_id = (msg.get("chat") or {}).get("id")
+    text = msg.get("text") or ""
+    if chat_id and text:
+        replied_txt = ((msg.get("reply_to_message") or {}).get("text")) or ""
+        admin_res = handle_admin_telegram_reply_to_message(chat_id, replied_txt, text) if (replied_txt and not text.startswith("/")) else None
+        if admin_res is None:
+            admin_res = handle_admin_telegram_message(chat_id, text)
+        if admin_res is not None:
+            reply, markup = admin_res
+            await send_messages_bot_message(chat_id, reply, reply_markup=markup)
+        else:
+            help_txt = (
+                "💬 بوت رسائل Study Quest\n"
+                "• لإرسال رسالة لطالب داخل التطبيق: /msg <رقم_الطالب> <الرسالة>\n"
+                "• للرد على تذكرة/اقتراح: /reply <رقم_التذكرة> <الرد>\n"
+                "• لنشر رسالة عامة لكل الطلاب: /announce <الرسالة>"
+            )
+            await send_messages_bot_message(chat_id, help_txt)
+    return {"ok": True}
 # ---------- Admin Dashboard & API ----------
 @app.get("/admin", response_class=HTMLResponse)
 def admin_ui():
     html_path = Path(__file__).resolve().parent / "admin.html"
     return HTMLResponse(html_path.read_text(encoding="utf-8"))
-
 
 
 @app.get("/api/admin/export-db", dependencies=[Depends(require_admin)])
