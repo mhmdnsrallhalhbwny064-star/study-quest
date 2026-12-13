@@ -1,4 +1,3 @@
-```python
 import hashlib
 import hmac
 import secrets
@@ -457,4 +456,3 @@ def log_bot_interaction(platform: str, sender_id: str, message_text: str, reply_
             "INSERT INTO bot_logs (platform, sender_id, message_text, reply_text, created_at) VALUES (?, ?, ?, ?, ?)",
             (platform, sender_id, message_text, reply_text, utc_now_iso()),
         )
-```
