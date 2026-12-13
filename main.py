@@ -20,6 +20,7 @@ from bots import (
     handle_admin_telegram_message,
     handle_admin_telegram_reply_to_message,
     log_bot_interaction,
+    messages_bot_menu_markup,
     notify_admin_new_payment,
     notify_admin_new_ticket,
     notify_admin_new_user,
@@ -876,13 +877,9 @@ async def telegram_messages_incoming(request: Request, x_telegram_bot_api_secret
             reply, markup = admin_res
             await send_messages_bot_message(chat_id, reply, reply_markup=markup)
         else:
-            help_txt = (
-                "💬 بوت رسائل Study Quest\n"
-                "• لإرسال رسالة لطالب داخل التطبيق: /msg <رقم_الطالب> <الرسالة>\n"
-                "• للرد على تذكرة/اقتراح: /reply <رقم_التذكرة> <الرد>\n"
-                "• لنشر رسالة عامة لكل الطلاب: /announce <الرسالة>"
-            )
-            await send_messages_bot_message(chat_id, help_txt)
+            help_txt = "💬 أهلاً بك في بوت رسائل Study Quest — اختر من الأزرار التفاعلية:"
+            await send_messages_bot_message(chat_id, help_txt, reply_markup=messages_bot_menu_markup())
+
     return {"ok": True}
 # ---------- Admin Dashboard & API ----------
 @app.get("/admin", response_class=HTMLResponse)
