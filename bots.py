@@ -26,6 +26,22 @@ def is_admin_telegram(chat_id: int | str) -> bool:
     allowed = {x for x in (settings.ADMIN_TELEGRAM_CHAT_ID, settings.MESSAGES_TELEGRAM_CHAT_ID) if x}
     return bool(allowed) and str(chat_id) in allowed
 
+def messages_bot_menu_markup() -> dict:
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "👥 قائمة الطلاب (اختر لمراسلة)", "callback_data": "msg_menu:students"},
+            ],
+            [
+                {"text": "📩 تذاكر الدعم المفتوحة", "callback_data": "msg_menu:tickets"},
+            ],
+            [
+                {"text": "📢 إعلان عام لكل الطلاب", "callback_data": "msg_menu:announce"},
+                {"text": "🗑️ إيقاف الإعلان", "callback_data": "msg_menu:clear_announce"},
+            ],
+        ]
+    }
+
 
 def admin_main_menu_markup() -> dict:
     return {
@@ -130,12 +146,15 @@ def handle_admin_telegram_reply_to_message(chat_id: int | str, replied_text: str
     if m_ticket:
         return handle_admin_telegram_message(chat_id, f"/reply {m_ticket.group(1)} {reply_text.strip()}")
     m_user = re.search(r"رقم الحساب:\s*#(\d+)", replied_text)
-    if m_user:
+     if m_user:
         return handle_admin_telegram_message(chat_id, f"/msg {m_user.group(1)} {reply_text.strip()}")
+     if "الإعلان العام" in replied_text:
+        return handle_admin_telegram_message(chat_id, f"/announce {reply_text.strip()}")
     return None
+   
 def handle_admin_telegram_message(chat_id: int | str, text: str) -> tuple[str, dict | None] | None:
     """يعالج أوامر لوحة التحكم من تيليجرام للأدمن فقط. يرجع None إذا لم يكن أمر أدمن."""
-    if not is_admin_telegram(chat_id):
+     if not is_admin_telegram(chat_id):
         return None
     t = (text or "").strip()
     if not t:
@@ -492,6 +511,36 @@ def handle_admin_telegram_callback_rich(chat_id: str, data: str) -> tuple[str, d
     if ":" not in data:
         return ("أمر غير معروف.", None)
     action, raw_id = data.split(":", 1)
+    if action == "msg_menu":
+        if raw_id == "students":
+            with db_session() as conn:
+                rows = conn.execute("SELECT id, full_name, identifier FROM users ORDER BY id DESC LIMIT 10").fetchall()
+            if not rows:
+                return ("لا يوجد طلاب مسجلون بعد.", messages_bot_menu_markup())
+            btns = [[{"text": f"💬 {(r['full_name'] or r['identifier'])} (#{r['id']})", "callback_data": f"msg_pick_user:{r['id']}"}] for r in rows]
+            btns.append([{"text": "🔙 القائمة الرئيسية", "callback_data": "msg_menu:home"}])
+            return ("👥 اختر الطالب الذي تريد مراسلته داخل التطبيق:", {"inline_keyboard": btns})
+        if raw_id == "tickets":
+            with db_session() as conn:
+                rows = conn.execute("SELECT t.id, t.subject, u.identifier FROM support_tickets t JOIN users u ON u.id=t.user_id WHERE t.status='open' ORDER BY t.id DESC LIMIT 8").fetchall()
+            if not rows:
+                return ("✅ لا توجد تذاكر دعم مفتوحة حالياً.", messages_bot_menu_markup())
+            btns = [[{"text": f"💬 رد على #{r['id']} ({r['identifier']})", "callback_data": f"msg_pick_ticket:{r['id']}"}] for r in rows]
+            btns.append([{"text": "🔙 القائمة الرئيسية", "callback_data": "msg_menu:home"}])
+            return ("📩 اختر التذكرة للرد عليها:", {"inline_keyboard": btns})
+        if raw_id == "announce":
+            return ("📢 اكتب نص الإعلان العام لجميع الطلاب في ردك على هذه الرسالة:", {"force_reply": True, "selective": True})
+        if raw_id == "clear_announce":
+            with db_session() as conn:
+                conn.execute("DELETE FROM app_settings WHERE key = 'global_announcement'")
+            return ("✅ تم إيقاف الإعلان العام.", messages_bot_menu_markup())
+        return ("💬 اختر الإجراء المطلوب:", messages_bot_menu_markup())
+
+    if action == "msg_pick_user" and raw_id.isdigit():
+        return (f"✍️ اكتب رسالتك الآن للطالب رقم الحساب: #{raw_id} وستصله داخل التطبيق فوراً:", {"force_reply": True, "selective": True})
+
+    if action == "msg_pick_ticket" and raw_id.isdigit():
+        return (f"✍️ اكتب ردك الآن على تذكرة الدعم جديدة #{raw_id}:", {"force_reply": True, "selective": True})
 
     if action == "tg_menu":
         if raw_id == "stats":
