@@ -67,6 +67,8 @@ class Settings:
 
     TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     TELEGRAM_WEBHOOK_SECRET: str = os.getenv("TELEGRAM_WEBHOOK_SECRET", "study-quest-tg-secret").strip()
+    MESSAGES_TELEGRAM_BOT_TOKEN: str = os.getenv("MESSAGES_TELEGRAM_BOT_TOKEN", "").strip()
+    MESSAGES_TELEGRAM_CHAT_ID: str = os.getenv("MESSAGES_TELEGRAM_CHAT_ID", "").strip()
     APK_DOWNLOAD_URL: str = os.getenv("APK_DOWNLOAD_URL", "").strip()
 
 
