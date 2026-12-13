@@ -58,7 +58,8 @@ class Settings:
 
     AI_PROVIDER: str = os.getenv("AI_PROVIDER", "gemini").strip().lower()
     AI_API_KEY: str = os.getenv("AI_API_KEY", "").strip()
-    AI_MODEL: str = os.getenv("AI_MODEL", "gemini-2.0-flash").strip()
+    AI_MODEL: str = os.getenv("AI_MODEL", "gemini-3.8-flash
+").strip()
     AI_BASE_URL: str = os.getenv("AI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
 
     OTP_DELIVERY_MODE: str = os.getenv("OTP_DELIVERY_MODE", "console").strip().lower()
