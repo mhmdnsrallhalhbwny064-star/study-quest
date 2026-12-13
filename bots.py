@@ -289,7 +289,31 @@ def handle_admin_telegram_message(chat_id: int | str, text: str) -> tuple[str, d
         with db_session() as conn:
             u = conn.execute("SELECT id, identifier, full_name FROM users WHERE id = ?", (uid,)).fetchone()
             if not u:
-                return (f"❌
+                return (f"❌ الطالب #{uid} غير موجود.", None) 
+                            conn.execute(
+                "INSERT INTO support_tickets (user_id, subject, message, status, admin_reply, created_at, updated_at) VALUES (?, ?, ?, 'replied', ?, ?, ?)",
+                (uid, "📩 رسالة خاصة من المصمم", "رسالة مباشرة لك من إدارة Study Quest", body_txt, utc_now_iso(), utc_now_iso()),
+            )
+        return (f"✅ تم إرسال رسالتك إلى الطالب #{uid} ({u['full_name'] or u['identifier']}) وستظهر له داخل التطبيق فوراً.", None)
+
+    if low.startswith("/reply "):
+        parts = t.split(None, 2)
+        if len(parts) < 3 or not parts[1].isdigit():
+            return ("⚠️ الصيغة: /reply <رقم_التذكرة> <نص_الرد>", None)
+        tid = int(parts[1])
+        reply_body = parts[2].strip()
+        with db_session() as conn:
+            tk = conn.execute("SELECT id FROM support_tickets WHERE id = ?", (tid,)).fetchone()
+            if not tk:
+                return (f"❌ التذكرة #{tid} غير موجودة.", None)
+            conn.execute(
+                "UPDATE support_tickets SET status = 'replied', admin_reply = ?, updated_at = ? WHERE id = ?",
+                (reply_body, utc_now_iso(), tid),
+            )
+        return (f"✅ تم الرد على تذكرة الدعم #{tid} بنجاح.", None)
+
+    return None
+
 async def send_whatsapp_message(to_phone: str, text: str) -> bool:
     if not settings.WHATSAPP_ACCESS_TOKEN or not settings.WHATSAPP_PHONE_NUMBER_ID:
         return False
