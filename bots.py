@@ -153,9 +153,9 @@ def handle_admin_telegram_reply_to_message(chat_id: int | str, replied_text: str
     return None
    
 def handle_admin_telegram_message(chat_id: int | str, text: str) -> tuple[str, dict | None] | None:
-      """يعالج أوامر لوحة التحكم من تيليجرام للأدمن فقط. يرجع None إذا لم يكن أمر أدمن."""
     if not is_admin_telegram(chat_id):
         return None
+
   
     t = (text or "").strip()
     if not t:
