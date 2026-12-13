@@ -130,11 +130,38 @@ def init_db() -> None:
                 created_at TEXT NOT NULL
             );
 
-            CREATE TABLE IF NOT EXISTS
+            CREATE TABLE IF NOT EXISTS support_tickets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                subject TEXT NOT NULL,
+                message TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open',
+                admin_reply TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
 
-عاش يا بطل! دلوقتي نعمل **الملف رقم (2): `database.py`**
+            CREATE TABLE IF NOT EXISTS audit_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                actor TEXT NOT NULL,
+                action TEXT NOT NULL,
+                target TEXT NOT NULL DEFAULT '',
+                details TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+            """
+        )
 
-1. اضغط علامة **`+`** جنب كلمة `main` أو **Add file ← Create new file** عشان تفتح ملف جديد.
-2. اكتب اسم الملف بالظبط:
-```text
-database.py
+        existing_cols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        migrations = {
+            "study_stage": "ALTER TABLE users ADD COLUMN study_stage TEXT NOT NULL DEFAULT 'secondary'",
+            "weekly_xp": "ALTER TABLE users ADD COLUMN weekly_xp INTEGER NOT NULL DEFAULT 0",
+            "total_xp": "ALTER TABLE users ADD COLUMN total_xp INTEGER NOT NULL DEFAULT 0",
+            "leaderboard_opt_in": "ALTER TABLE users ADD COLUMN leaderboard_opt_in INTEGER NOT NULL DEFAULT 1",
+            "referral_code": "ALTER TABLE users ADD COLUMN referral_code TEXT NOT NULL DEFAULT ''",
+            "referred_by": "ALTER TABLE users ADD COLUMN referred_by TEXT NOT NULL DEFAULT ''",
+        }
+        for col, ddl in migrations.items():
+            if col not in existing_cols:
+                conn.execute(ddl)
