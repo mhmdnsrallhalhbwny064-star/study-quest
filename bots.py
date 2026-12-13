@@ -312,7 +312,8 @@ def handle_admin_telegram_message(chat_id: int | str, text: str) -> tuple[str, d
         return (f"✅ تم الرد على تذكرة الدعم #{tid} بنجاح.", None)
 
     return None
-    async def send_whatsapp_message(to_phone: str, text: str) -> bool:
+    
+async def send_whatsapp_message(to_phone: str, text: str) -> bool:
     if not settings.WHATSAPP_ACCESS_TOKEN or not settings.WHATSAPP_PHONE_NUMBER_ID:
         return False
     url = f"https://graph.facebook.com/v20.0/{settings.WHATSAPP_PHONE_NUMBER_ID}/messages"
@@ -329,7 +330,6 @@ def handle_admin_telegram_message(chat_id: int | str, text: str) -> tuple[str, d
     async with httpx.AsyncClient(timeout=20.0) as client:
         resp = await client.post(url, headers=headers, json=payload)
         return resp.status_code < 400
-
 
 def build_users_csv_bytes() -> bytes:
     import csv, io
