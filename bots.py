@@ -142,7 +142,7 @@ def handle_admin_telegram_reply_to_message(chat_id: int | str, replied_text: str
     if not is_admin_telegram(chat_id) or not replied_text or not reply_text.strip():
         return None
     import re
-    m_ticket = re.search(r"تذكرة دعم جديدة #(\d+)", replied_text)
+    m_ticket = re.search(r"تذكرة\s+(?:ال)?دعم\s+(?:ال)?جديدة\s*#(\d+)", replied_text)
     if m_ticket:
         return handle_admin_telegram_message(chat_id, f"/reply {m_ticket.group(1)} {reply_text.strip()}")
         m_user = re.search(r"رقم الحساب:\s*#(\d+)", replied_text)
