@@ -140,7 +140,6 @@ async def build_bot_reply(user_text: str) -> str:
     )
 
 
-
 def handle_admin_telegram_reply_to_message(chat_id: int | str, replied_text: str, reply_text: str) -> tuple[str, dict | None] | None:
     if not is_admin_telegram(chat_id) or not replied_text or not reply_text.strip():
         return None
@@ -357,7 +356,6 @@ async def send_whatsapp_message(to_phone: str, text: str) -> bool:
         return resp.status_code < 400
 
 
-
 def build_users_csv_bytes() -> bytes:
     import csv, io
     buf = io.StringIO()
@@ -395,7 +393,6 @@ async def send_telegram_document(chat_id: int | str, filename: str, content: byt
             files={"document": (filename, content, "text/csv")},
         )
         return resp.status_code < 400
-
 
 
 async def send_messages_bot_message(chat_id: int | str, text: str, reply_markup: dict | None = None) -> bool:
