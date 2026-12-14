@@ -140,6 +140,7 @@ async def build_bot_reply(user_text: str) -> str:
     )
 
 
+
 def handle_admin_telegram_reply_to_message(chat_id: int | str, replied_text: str, reply_text: str) -> tuple[str, dict | None] | None:
     if not is_admin_telegram(chat_id) or not replied_text or not reply_text.strip():
         return None
@@ -356,6 +357,7 @@ async def send_whatsapp_message(to_phone: str, text: str) -> bool:
         return resp.status_code < 400
 
 
+
 def build_users_csv_bytes() -> bytes:
     import csv, io
     buf = io.StringIO()
@@ -393,6 +395,7 @@ async def send_telegram_document(chat_id: int | str, filename: str, content: byt
             files={"document": (filename, content, "text/csv")},
         )
         return resp.status_code < 400
+
 
 
 async def send_messages_bot_message(chat_id: int | str, text: str, reply_markup: dict | None = None) -> bool:
@@ -435,8 +438,6 @@ async def answer_telegram_callback(callback_query_id: str, text: str) -> None:
     url = f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}/answerCallbackQuery"
     async with httpx.AsyncClient(timeout=15.0) as client:
         await client.post(url, json={"callback_query_id": callback_query_id, "text": text[:190], "show_alert": True})
-
-
 async def notify_admin_new_user(user: dict) -> None:
     msg = (
         f"🚨 مستخدم جديد دخل Study Quest\n"
@@ -448,10 +449,20 @@ async def notify_admin_new_user(user: dict) -> None:
     print(f"[Admin Notify] {msg}")
     if settings.ADMIN_TELEGRAM_CHAT_ID and settings.TELEGRAM_BOT_TOKEN:
         kb = {
-            "inline_keyboard": [[
-                {"text": "✅ قبول المستخدم", "callback_data": f"approve_user:{user['id']}"},
-                {"text": "❌ رفض", "callback_data": f"reject_user:{user['id']}"},
-            ]]
+            "inline_keyboard": [
+                [
+                    {"text": "✅ شهر (250ن)", "callback_data": f"approve_user_pkg:{user['id']}:30:250"},
+                    {"text": "✅ شهرين (600ن)", "callback_data": f"approve_user_pkg:{user['id']}:60:600"},
+                ],
+                [
+                    {"text": "✅ 3 شهور (1000ن)", "callback_data": f"approve_user_pkg:{user['id']}:90:1000"},
+                    {"text": "✅ ترم (2000ن)", "callback_data": f"approve_user_pkg:{user['id']}:180:2000"},
+                ],
+                [
+                    {"text": "✅ سنة (4000ن)", "callback_data": f"approve_user_pkg:{user['id']}:365:4000"},
+                    {"text": "❌ رفض", "callback_data": f"reject_user:{user['id']}"},
+                ],
+            ]
         }
         await send_telegram_message(settings.ADMIN_TELEGRAM_CHAT_ID, msg, reply_markup=kb)
     msg_chat = settings.MESSAGES_TELEGRAM_CHAT_ID or settings.ADMIN_TELEGRAM_CHAT_ID
@@ -519,19 +530,30 @@ async def notify_admin_new_payment(
         f"💰 طلب دفع جديد (فودافون كاش / إنستا باي)\n"
         f"• رقم الطلب: #{payment_id}\n"
         f"• الطالب: {full_name or 'غير مذكور'} ({user_identifier})\n"
-        f"• الباقة المختارة: {plan_label or 'غير محددة'}\n"
-        f"• المبلغ: {amount_egp} ج.م\n"
-        f"• المحفظة/الحساب المُحوّل منه: {sender_phone}\n"
-        f"• رقم العملية: {ref}"
+        f"• الباقة المطلوبة: {plan_label or 'غير محددة'}\n"
+        f"• المبلغ المُحوّل: {amount_egp} ج.م\n"
+        f"• المحفظة المُحوّل منها: {sender_phone}\n"
+        f"• صورة الإيصال: {'مرفقة ✅' if receipt_image_base64 else 'غير مرفقة'}"
         + (f"\n• ملاحظة الطالب: {note}" if note else "")
     )
     print(f"[Admin Notify] {msg}")
     if settings.ADMIN_TELEGRAM_CHAT_ID and settings.TELEGRAM_BOT_TOKEN:
         kb = {
-            "inline_keyboard": [[
-                {"text": "✅ تفعيل الدفع والباقة", "callback_data": f"approve_pay:{payment_id}"},
-                {"text": "❌ رفض الدفع", "callback_data": f"reject_pay:{payment_id}"},
-            ]]
+            "inline_keyboard": [
+                [
+                    {"text": "✅ تفعيل الباقة المطلوبة", "callback_data": f"approve_pay:{payment_id}"},
+                    {"text": "❌ رفض الدفع", "callback_data": f"reject_pay:{payment_id}"},
+                ],
+                [
+                    {"text": "📅 شهر (250ن)", "callback_data": f"approve_pay_pkg:{payment_id}:30:250"},
+                    {"text": "📘 شهرين (600ن)", "callback_data": f"approve_pay_pkg:{payment_id}:60:600"},
+                    {"text": "🚀 3 شهور (1000ن)", "callback_data": f"approve_pay_pkg:{payment_id}:90:1000"},
+                ],
+                [
+                    {"text": "🎓 ترم (2000ن)", "callback_data": f"approve_pay_pkg:{payment_id}:180:2000"},
+                    {"text": "👑 سنة (4000ن)", "callback_data": f"approve_pay_pkg:{payment_id}:365:4000"},
+                ],
+            ]
         }
         sent_photo = False
         if receipt_image_base64:
@@ -625,148 +647,3 @@ def handle_admin_telegram_callback_rich(chat_id: str, data: str) -> tuple[str, d
             if not rows:
                 return ("✅ لا توجد طلبات دفع معلقة حالياً.", admin_main_menu_markup())
             lines = ["💳 طلبات الدفع المعلقة:"]
-            btns = []
-            for r in rows:
-                lines.append(f"• #{r['id']} | {r['identifier']} | {r['amount_egp']} ج.م | محفظة: {r['sender_phone']}")
-                btns.append([
-                    {"text": f"✅ تفعيل #{r['id']}", "callback_data": f"approve_pay:{r['id']}"},
-                    {"text": f"❌ رفض #{r['id']}", "callback_data": f"reject_pay:{r['id']}"},
-                ])
-            return ("\n".join(lines), {"inline_keyboard": btns})
-        if raw_id == "tickets":
-            with db_session() as conn:
-                rows = conn.execute(
-                    "SELECT t.id, t.subject, t.message, u.identifier FROM support_tickets t JOIN users u ON u.id=t.user_id WHERE t.status='open' ORDER BY t.id DESC LIMIT 8"
-                ).fetchall()
-            if not rows:
-                return ("✅ لا توجد تذاكر دعم مفتوحة حالياً.", admin_main_menu_markup())
-            lines = ["📩 تذاكر الدعم المفتوحة (للرد اكتب /reply <رقم> <رسالتك>):"]
-            for r in rows:
-                lines.append(f"• #{r['id']} ({r['identifier']}): {r['subject']} — {r['message'][:80]}")
-            return ("\n".join(lines), admin_main_menu_markup())
-        if raw_id == "users":
-            with db_session() as conn:
-                rows = conn.execute("SELECT id, full_name, identifier, status, plan, credits_balance FROM users ORDER BY id DESC LIMIT 10").fetchall()
-            if not rows:
-                return ("لا يوجد مستخدمون مسجلون بعد.", admin_main_menu_markup())
-            lines = ["👥 آخر 10 مستخدمين:"]
-            for r in rows:
-                lines.append(f"• #{r['id']} | {r['full_name'] or '-'} | {r['identifier']} | {r['status']} | {r['plan']} | {r['credits_balance']}⚡")
-            return ("\n".join(lines), admin_main_menu_markup())
-        if raw_id == "announce_help":
-            with db_session() as conn:
-                cur = conn.execute("SELECT value FROM app_settings WHERE key='global_announcement'").fetchone()
-            cur_txt = cur["value"] if cur else "لا توجد رسالة نشطة حالياً."
-            return (
-                f"📢 رسالة الترحيب/الإعلان داخل التطبيق:\n\nالحالية: {cur_txt}\n\n"
-                f"• لنشر رسالة تظهر لكل طالب عند فتح التطبيق اكتب:\n/announce رسالتك هنا\n"
-                f"• لإخفائها اكتب:\n/clear_announce",
-                admin_main_menu_markup(),
-            )
-        if raw_id == "export_users":
-            return ("__EXPORT_USERS_CSV__", admin_main_menu_markup())
-        return ("قائمة غير معروفة.", admin_main_menu_markup())
-
-    if action == "add_days" and ":" in raw_id:
-        uid_s, days_s = raw_id.split(":", 1)
-        if uid_s.isdigit() and days_s.isdigit():
-            uid, days = int(uid_s), int(days_s)
-            with db_session() as conn:
-                u = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
-                if not u:
-                    return ("المستخدم غير موجود.", None)
-                now = datetime.now(timezone.utc)
-                base_dt = now
-                if u["subscription_expires_at"]:
-                    try:
-                        parsed = datetime.fromisoformat(u["subscription_expires_at"])
-                        if parsed > now:
-                            base_dt = parsed
-                    except ValueError:
-                        pass
-                new_exp = (base_dt + timedelta(days=days)).isoformat()
-                conn.execute("UPDATE users SET status='approved', approved_at=COALESCE(approved_at, ?), plan='pro', subscription_expires_at=? WHERE id=?", (utc_now_iso(), new_exp, uid))
-            return (f"✅ تم إضافة {days} يوم اشتراك Pro للمستخدم #{uid}", None)
-
-    if action == "add_credits" and ":" in raw_id:
-        uid_s, cr_s = raw_id.split(":", 1)
-        if uid_s.isdigit() and cr_s.isdigit():
-            uid, cr = int(uid_s), int(cr_s)
-            with db_session() as conn:
-                u = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
-                if not u:
-                    return ("المستخدم غير موجود.", None)
-                nb = int(u["credits_balance"] or 0) + cr
-                conn.execute("UPDATE users SET credits_balance=? WHERE id=?", (nb, uid))
-                conn.execute("INSERT INTO credit_transactions (user_id, delta, reason, balance_after, created_at) VALUES (?, ?, ?, ?, ?)", (uid, cr, "إضافة من تيليجرام", nb, utc_now_iso()))
-            return (f"⚡ تم إضافة {cr} نقطة AI للمستخدم #{uid} (الرصيد: {nb})", None)
-
-    try:
-        target_id = int(raw_id)
-    except ValueError:
-        return ("معرف غير صالح.", None)
-
-    now_iso = utc_now_iso()
-    with db_session() as conn:
-        if action in ("approve_user", "reject_user"):
-            new_status = "approved" if action == "approve_user" else "rejected"
-            u = conn.execute("SELECT * FROM users WHERE id = ?", (target_id,)).fetchone()
-            if not u:
-                return ("المستخدم غير موجود.", None)
-            conn.execute(
-                "UPDATE users SET status = ?, approved_at = ? WHERE id = ?",
-                (new_status, now_iso if new_status == "approved" else u["approved_at"], target_id),
-            )
-            return (f"✅ تم قبول المستخدم #{target_id}" if new_status == "approved" else f"❌ تم رفض المستخدم #{target_id}", None)
-
-        if action in ("approve_pay", "reject_pay"):
-            pay = conn.execute("SELECT * FROM vodafone_cash_payments WHERE id = ?", (target_id,)).fetchone()
-            if not pay:
-                return ("طلب الدفع غير موجود.", None)
-            if pay["status"] != "pending":
-                return ("تمت مراجعة هذا الطلب مسبقًا.", None)
-            if action == "reject_pay":
-                conn.execute(
-                    "UPDATE vodafone_cash_payments SET status = 'rejected', admin_note = 'تم الرفض من تيليجرام', reviewed_at = ? WHERE id = ?",
-                    (now_iso, target_id),
-                )
-                return (f"❌ تم رفض الدفع #{target_id}", None)
-            user = conn.execute("SELECT * FROM users WHERE id = ?", (pay["user_id"],)).fetchone()
-            now = datetime.now(timezone.utc)
-            base_dt = now
-            if user["subscription_expires_at"]:
-                try:
-                    parsed = datetime.fromisoformat(user["subscription_expires_at"])
-                    if parsed > now:
-                        base_dt = parsed
-                except ValueError:
-                    pass
-            new_exp = (base_dt + timedelta(days=pay["duration_days"])).isoformat()
-            new_credits = user["credits_balance"] + pay["credits_granted"]
-            conn.execute(
-                "UPDATE users SET status = 'approved', approved_at = COALESCE(approved_at, ?), plan = ?, subscription_expires_at = ?, credits_balance = ? WHERE id = ?",
-                (now_iso, pay["plan_granted"], new_exp, new_credits, user["id"]),
-            )
-            conn.execute(
-                "INSERT INTO credit_transactions (user_id, delta, reason, balance_after, created_at) VALUES (?, ?, ?, ?, ?)",
-                (user["id"], pay["credits_granted"], f"تفعيل فودافون كاش #{target_id} (تيليجرام)", new_credits, now_iso),
-            )
-            conn.execute(
-                "UPDATE vodafone_cash_payments SET status = 'approved', admin_note = 'تم التفعيل من تيليجرام', reviewed_at = ? WHERE id = ?",
-                (now_iso, target_id),
-            )
-            return (f"✅ تم تفعيل الدفع #{target_id} للمستخدم #{user['id']}", None)
-    return ("أمر غير مدعوم.", None)
-
-
-def handle_admin_telegram_callback(chat_id: str, data: str) -> str:
-    txt, _ = handle_admin_telegram_callback_rich(chat_id, data)
-    return txt
-
-
-def log_bot_interaction(platform: str, sender_id: str, message_text: str, reply_text: str) -> None:
-    with db_session() as conn:
-        conn.execute(
-            "INSERT INTO bot_logs (platform, sender_id, message_text, reply_text, created_at) VALUES (?, ?, ?, ?, ?)",
-            (platform, sender_id, message_text, reply_text, utc_now_iso()),
-        )
