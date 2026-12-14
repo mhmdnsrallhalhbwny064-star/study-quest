@@ -29,12 +29,12 @@ class Settings:
     ADMIN_API_KEY: str = os.getenv("ADMIN_API_KEY", "change-this-strong-admin-key-immediately")
     APP_SECRET: str = os.getenv("APP_SECRET", "change-this-app-secret-immediately")
 
-    REQUIRE_ADMIN_APPROVAL: bool = _as_bool(os.getenv("REQUIRE_ADMIN_APPROVAL"), False)
+    REQUIRE_ADMIN_APPROVAL: bool = _as_bool(os.getenv("REQUIRE_ADMIN_APPROVAL"), True)
     REQUIRE_ACCESS_GATE: bool = _as_bool(os.getenv("REQUIRE_ACCESS_GATE"), True)
-    ENABLE_FREE_TRIAL: bool = _as_bool(os.getenv("ENABLE_FREE_TRIAL"), True)
-    FREE_TRIAL_DAYS: int = int(os.getenv("FREE_TRIAL_DAYS", "2"))
+    ENABLE_FREE_TRIAL: bool = _as_bool(os.getenv("ENABLE_FREE_TRIAL"), False)
+    FREE_TRIAL_DAYS: int = int(os.getenv("FREE_TRIAL_DAYS", "0"))
     SINGLE_DEVICE_ONLY: bool = _as_bool(os.getenv("SINGLE_DEVICE_ONLY"), True)
-    DEFAULT_FREE_CREDITS: int = int(os.getenv("DEFAULT_FREE_CREDITS", "10"))
+    DEFAULT_FREE_CREDITS: int = int(os.getenv("DEFAULT_FREE_CREDITS", "0"))
     AI_COST_PER_MESSAGE: int = int(os.getenv("AI_COST_PER_MESSAGE", "1"))
     AI_DAILY_CREDIT_LIMIT: int = int(os.getenv("AI_DAILY_CREDIT_LIMIT", "30"))
 
@@ -44,9 +44,9 @@ class Settings:
         "VODAFONE_CASH_INSTRUCTIONS",
         "افتح واتساب (01060953477) للتواصل وتأكيد الدفع كاش أو حوّل على فودافون كاش (01028027199) ثم أرسل رقم العملية للمراجعة والتفعيل.",
     )
-    PRO_MONTHLY_PRICE_EGP: int = int(os.getenv("PRO_MONTHLY_PRICE_EGP", "49"))
+    PRO_MONTHLY_PRICE_EGP: int = int(os.getenv("PRO_MONTHLY_PRICE_EGP", "59"))
     PRO_MONTHLY_CREDITS: int = int(os.getenv("PRO_MONTHLY_CREDITS", "250"))
-    PRO_ANNUAL_PRICE_EGP: int = int(os.getenv("PRO_ANNUAL_PRICE_EGP", "349"))
+    PRO_ANNUAL_PRICE_EGP: int = int(os.getenv("PRO_ANNUAL_PRICE_EGP", "449"))
     PRO_ANNUAL_CREDITS: int = int(os.getenv("PRO_ANNUAL_CREDITS", "3000"))
 
     ADMIN_TELEGRAM_CHAT_ID: str = os.getenv("ADMIN_TELEGRAM_CHAT_ID", "").strip()
@@ -54,7 +54,7 @@ class Settings:
 
     AI_PROVIDER: str = os.getenv("AI_PROVIDER", "gemini").strip().lower()
     AI_API_KEY: str = os.getenv("AI_API_KEY", "").strip()
-    AI_MODEL: str = os.getenv("AI_MODEL", "gemini-3.8-flash").strip()
+    AI_MODEL: str = os.getenv("AI_MODEL", "gemini-2.5-flash").strip()
     AI_BASE_URL: str = os.getenv("AI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
 
     OTP_DELIVERY_MODE: str = os.getenv("OTP_DELIVERY_MODE", "console").strip().lower()
