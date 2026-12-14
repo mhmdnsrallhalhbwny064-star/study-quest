@@ -17,6 +17,7 @@ def _as_bool(val: str, default: bool = False) -> bool:
 class Settings:
     DEV_MODE: bool = _as_bool(os.getenv("DEV_MODE"), True)
     PORT: int = int(os.getenv("PORT", "8000"))
+    DATABASE_URL: str = os.getenv("DATABASE_URL", "").strip()
     DATABASE_PATH: str = os.getenv(
         "DATABASE_PATH",
         str(Path(__file__).resolve().parent / "study_quest.db"),
