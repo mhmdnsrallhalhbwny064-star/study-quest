@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import json
 import secrets
 from datetime import datetime, timedelta, timezone
 import httpx
@@ -25,6 +26,7 @@ def verify_whatsapp_signature(raw_body: bytes, signature_header: str | None) -> 
 def is_admin_telegram(chat_id: int | str) -> bool:
     allowed = {x for x in (settings.ADMIN_TELEGRAM_CHAT_ID, settings.MESSAGES_TELEGRAM_CHAT_ID) if x}
     return bool(allowed) and str(chat_id) in allowed
+
 
 def messages_bot_menu_markup() -> dict:
     return {
@@ -114,7 +116,7 @@ async def build_bot_reply(user_text: str) -> str:
             f"💳 تفاصيل الاشتراك والدفع:\n"
             f"• الباقة الشهرية (30 يومًا): {settings.PRO_MONTHLY_PRICE_EGP} ج.م (تشمل {settings.PRO_MONTHLY_CREDITS} نقطة AI).\n"
             f"• الباقة السنوية (365 يومًا): {settings.PRO_ANNUAL_PRICE_EGP} ج.م (تشمل {settings.PRO_ANNUAL_CREDITS} نقطة AI).\n"
-            f"• رقم فودافون كاش للتحويل: {settings.VODAFONE_CASH_NUMBER}\n\n"
+            f"• رقم التحويل (فودافون كاش / إنستا باي InstaPay): {settings.VODAFONE_CASH_NUMBER}\n\n"
             f"📌 خطوات التفعيل السريعة:\n"
             f"1) حوّل المبلغ على رقم فودافون كاش أعلاه (أو ادفع كاش حسب الاتفاق).\n"
             f"2) أرسل هنا صورة التحويل أو رقم العملية، أو سجّلها داخل التطبيق من شاشة الدفع.\n"
@@ -138,6 +140,7 @@ async def build_bot_reply(user_text: str) -> str:
     )
 
 
+
 def handle_admin_telegram_reply_to_message(chat_id: int | str, replied_text: str, reply_text: str) -> tuple[str, dict | None] | None:
     if not is_admin_telegram(chat_id) or not replied_text or not reply_text.strip():
         return None
@@ -145,18 +148,18 @@ def handle_admin_telegram_reply_to_message(chat_id: int | str, replied_text: str
     m_ticket = re.search(r"تذكرة\s+(?:ال)?دعم\s+(?:ال)?جديدة\s*#(\d+)", replied_text)
     if m_ticket:
         return handle_admin_telegram_message(chat_id, f"/reply {m_ticket.group(1)} {reply_text.strip()}")
-        m_user = re.search(r"رقم الحساب:\s*#(\d+)", replied_text)
+    m_user = re.search(r"رقم الحساب:\s*#(\d+)", replied_text)
     if m_user:
         return handle_admin_telegram_message(chat_id, f"/msg {m_user.group(1)} {reply_text.strip()}")
     if "الإعلان العام" in replied_text:
         return handle_admin_telegram_message(chat_id, f"/announce {reply_text.strip()}")
     return None
-   
+
+
 def handle_admin_telegram_message(chat_id: int | str, text: str) -> tuple[str, dict | None] | None:
+    """يعالج أوامر لوحة التحكم من تيليجرام للأدمن فقط. يرجع None إذا لم يكن أمر أدمن."""
     if not is_admin_telegram(chat_id):
         return None
-
-  
     t = (text or "").strip()
     if not t:
         return None
@@ -299,6 +302,7 @@ def handle_admin_telegram_message(chat_id: int | str, text: str) -> tuple[str, d
 
     if low == "/export":
         return ("__EXPORT_USERS_CSV__", None)
+
     if low.startswith("/msg "):
         parts = t.split(None, 2)
         if len(parts) < 3 or not parts[1].isdigit():
@@ -332,7 +336,8 @@ def handle_admin_telegram_message(chat_id: int | str, text: str) -> tuple[str, d
         return (f"✅ تم الرد على تذكرة الدعم #{tid} بنجاح.", None)
 
     return None
-    
+
+
 async def send_whatsapp_message(to_phone: str, text: str) -> bool:
     if not settings.WHATSAPP_ACCESS_TOKEN or not settings.WHATSAPP_PHONE_NUMBER_ID:
         return False
@@ -350,6 +355,8 @@ async def send_whatsapp_message(to_phone: str, text: str) -> bool:
     async with httpx.AsyncClient(timeout=20.0) as client:
         resp = await client.post(url, headers=headers, json=payload)
         return resp.status_code < 400
+
+
 
 def build_users_csv_bytes() -> bytes:
     import csv, io
@@ -388,6 +395,7 @@ async def send_telegram_document(chat_id: int | str, filename: str, content: byt
             files={"document": (filename, content, "text/csv")},
         )
         return resp.status_code < 400
+
 
 
 async def send_messages_bot_message(chat_id: int | str, text: str, reply_markup: dict | None = None) -> bool:
@@ -469,14 +477,56 @@ async def notify_admin_new_user(user: dict) -> None:
             pass
 
 
-async def notify_admin_new_payment(user_identifier: str, payment_id: int, amount_egp: int, sender_phone: str, ref: str) -> None:
+async def send_telegram_photo(
+    chat_id: str,
+    photo_b64: str,
+    caption: str,
+    reply_markup: dict | None = None,
+    bot_token: str = "",
+) -> bool:
+    token = (bot_token or settings.TELEGRAM_BOT_TOKEN).strip()
+    if not token or not chat_id or not photo_b64:
+        return False
+    import base64
+    raw_b64 = photo_b64.split(",", 1)[1] if "," in photo_b64 else photo_b64
+    try:
+        img_bytes = base64.b64decode(raw_b64)
+    except Exception:
+        return False
+    if len(img_bytes) < 32:
+        return False
+    url = f"https://api.telegram.org/bot{token}/sendPhoto"
+    data = {"chat_id": str(chat_id), "caption": caption[:1020]}
+    if reply_markup:
+        data["reply_markup"] = json.dumps(reply_markup)
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            r = await client.post(url, data=data, files={"photo": ("receipt.jpg", img_bytes, "image/jpeg")})
+            return r.status_code == 200 and r.json().get("ok", False)
+    except Exception:
+        return False
+
+
+async def notify_admin_new_payment(
+    user_identifier: str,
+    payment_id: int,
+    amount_egp: int,
+    sender_phone: str,
+    ref: str,
+    full_name: str = "",
+    plan_label: str = "",
+    note: str = "",
+    receipt_image_base64: str = "",
+) -> None:
     msg = (
-        f"💰 طلب دفع كاش / فودافون كاش جديد\n"
+        f"💰 طلب دفع جديد (فودافون كاش / إنستا باي)\n"
         f"• رقم الطلب: #{payment_id}\n"
-        f"• المستخدم: {user_identifier}\n"
+        f"• الطالب: {full_name or 'غير مذكور'} ({user_identifier})\n"
+        f"• الباقة المختارة: {plan_label or 'غير محددة'}\n"
         f"• المبلغ: {amount_egp} ج.م\n"
-        f"• رقم المحفظة: {sender_phone}\n"
-        f"• المرجع: {ref}"
+        f"• المحفظة/الحساب المُحوّل منه: {sender_phone}\n"
+        f"• رقم العملية: {ref}"
+        + (f"\n• ملاحظة الطالب: {note}" if note else "")
     )
     print(f"[Admin Notify] {msg}")
     if settings.ADMIN_TELEGRAM_CHAT_ID and settings.TELEGRAM_BOT_TOKEN:
@@ -486,7 +536,11 @@ async def notify_admin_new_payment(user_identifier: str, payment_id: int, amount
                 {"text": "❌ رفض الدفع", "callback_data": f"reject_pay:{payment_id}"},
             ]]
         }
-        await send_telegram_message(settings.ADMIN_TELEGRAM_CHAT_ID, msg, reply_markup=kb)
+        sent_photo = False
+        if receipt_image_base64:
+            sent_photo = await send_telegram_photo(settings.ADMIN_TELEGRAM_CHAT_ID, receipt_image_base64, msg, reply_markup=kb)
+        if not sent_photo:
+            await send_telegram_message(settings.ADMIN_TELEGRAM_CHAT_ID, msg, reply_markup=kb)
     if settings.ADMIN_NOTIFY_WEBHOOK_URL:
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
@@ -506,12 +560,15 @@ async def notify_admin_new_ticket(ticket_id: int, user_identifier: str, subject:
     msg_chat = settings.MESSAGES_TELEGRAM_CHAT_ID or settings.ADMIN_TELEGRAM_CHAT_ID
     if msg_chat and (settings.MESSAGES_TELEGRAM_BOT_TOKEN or settings.TELEGRAM_BOT_TOKEN):
         await send_messages_bot_message(msg_chat, msg)
+
+
 def handle_admin_telegram_callback_rich(chat_id: str, data: str) -> tuple[str, dict | None]:
     if settings.ADMIN_TELEGRAM_CHAT_ID and str(chat_id) != str(settings.ADMIN_TELEGRAM_CHAT_ID):
         return ("غير مصرح لك بتنفيذ هذا الإجراء.", None)
     if ":" not in data:
         return ("أمر غير معروف.", None)
     action, raw_id = data.split(":", 1)
+
     if action == "msg_menu":
         if raw_id == "students":
             with db_session() as conn:
@@ -541,7 +598,7 @@ def handle_admin_telegram_callback_rich(chat_id: str, data: str) -> tuple[str, d
         return (f"✍️ اكتب رسالتك الآن للطالب رقم الحساب: #{raw_id} وستصله داخل التطبيق فوراً:", {"force_reply": True, "selective": True})
 
     if action == "msg_pick_ticket" and raw_id.isdigit():
-        return (f"✍️ اكتب ردك الآن على تذكرة الدعم جديدة #{raw_id}:", {"force_reply": True, "selective": True})
+        return (f"✍️ اكتب ردك الآن على تذكرة دعم جديدة #{raw_id}:", {"force_reply": True, "selective": True})
 
     if action == "tg_menu":
         if raw_id == "stats":
