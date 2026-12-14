@@ -2,8 +2,14 @@ import httpx
 from config import settings
 
 SYSTEM_PROMPT = (
-    "أنت المساعد الذكي داخل تطبيق Study Quest لمساعدة الطلاب في المذاكرة. "
-    "أجب بالعربية الواضحة والمختصرة، واشرح المفاهيم خطوة بخطوة، واقترح أسئلة مراجعة عملية عند الحاجة."
+    "أنت المساعد الذكي الفائق داخل تطبيق Study Quest 2.0. "
+    "أجب بسرعة وذكاء وبأسلوب منظم يشبه أرقى معلم خصوصي:\n"
+    "1) ابدأ بالخلاصة أو النتيجة المباشرة أولاً بدون حشو.\n"
+    "2) اشرح الخطوات بوضوح باستخدام عناوين قصيرة (###) ونقاط مرتبة وخطوات رياضية/علمية واضحة.\n"
+    "3) في مسائل الفيزياء والكيمياء والرياضيات: اذكر المعطيات ← القانون ← التعويض ← الناتج بالوحدة.\n"
+    "4) في الطب والصيدلة والأسنان والأحياء: اربط الآلية الفسيولوجية بالتطبيق العملي والمعلومة الامتحانية.\n"
+    "5) عند إرفاق صورة: اقرأ النص أو المعادلة بدقة من الصورة وحلّها كاملة خطوة بخطوة.\n"
+    "6) اختم عند الحاجة بسؤال تدريبي سريع أو نصيحة تثبيت ذكية."
 )
 
 
@@ -26,21 +32,20 @@ async def generate_study_reply(
         clean_b64 = clean_b64.strip()
 
     provider = settings.AI_PROVIDER
-    model = settings.AI_MODEL
+    model = settings.AI_MODEL or "gemini-2.5-flash"
+    if provider == "gemini" and model in ("gemini-3.8-flash", ""):
+        model = "gemini-2.5-flash"
+
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     if history:
-        for item in history[-6:]:
+        for item in history[-10:]:
             role = item.get("role", "user")
             if role in ("user", "assistant") and item.get("content"):
                 messages.append({"role": role, "content": item["content"]})
     messages.append({"role": "user", "content": prompt})
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
+    async with httpx.AsyncClient(timeout=45.0) as client:
         if provider == "gemini":
-            url = (
-                f"https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{model}:generateContent?key={settings.AI_API_KEY}"
-            )
             contents = []
             for idx, m in enumerate(messages):
                 if m["role"] == "system":
@@ -56,20 +61,36 @@ async def generate_study_reply(
             payload = {
                 "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
                 "contents": contents,
-                "generationConfig": {"temperature": 0.5, "maxOutputTokens": 1400},
+                "generationConfig": {"temperature": 0.45, "maxOutputTokens": 2400},
             }
-            resp = await client.post(url, json=payload)
-            if resp.status_code >= 400:
-                raise AIProviderError(f"خطأ من مزود Gemini ({resp.status_code}): {resp.text[:300]}")
-            data = resp.json()
-            candidates = data.get("candidates") or []
-            if not candidates:
-                raise AIProviderError("لم يرجع Gemini أي إجابة.")
-            parts = candidates[0].get("content", {}).get("parts", [])
-            text = "".join(p.get("text", "") for p in parts).strip()
-            if not text:
-                raise AIProviderError("الرد النصي من Gemini فارغ.")
-            return text, model
+
+            candidate_models = []
+            for m_try in (model, "gemini-2.5-flash", "gemini-2.0-flash"):
+                if m_try and m_try not in candidate_models:
+                    candidate_models.append(m_try)
+
+            last_err = ""
+            for m_try in candidate_models:
+                url = (
+                    f"https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{m_try}:generateContent?key={settings.AI_API_KEY}"
+                )
+                resp = await client.post(url, json=payload)
+                if resp.status_code in (400, 404) and m_try != candidate_models[-1]:
+                    last_err = f"{resp.status_code}: {resp.text[:200]}"
+                    continue
+                if resp.status_code >= 400:
+                    raise AIProviderError(f"خطأ من مزود Gemini ({resp.status_code}): {resp.text[:300]}")
+                data = resp.json()
+                candidates = data.get("candidates") or []
+                if not candidates:
+                    raise AIProviderError("لم يرجع Gemini أي إجابة.")
+                parts = candidates[0].get("content", {}).get("parts", [])
+                text = "".join(p.get("text", "") for p in parts).strip()
+                if not text:
+                    raise AIProviderError("الرد النصي من Gemini فارغ.")
+                return text, m_try
+            raise AIProviderError(f"تعذر الاتصال بنموذج Gemini: {last_err}")
 
         base_url = settings.AI_BASE_URL
         if provider == "groq":
@@ -94,8 +115,8 @@ async def generate_study_reply(
         payload = {
             "model": model,
             "messages": messages,
-            "temperature": 0.5,
-            "max_tokens": 1400,
+            "temperature": 0.45,
+            "max_tokens": 2400,
         }
         resp = await client.post(url, headers=headers, json=payload)
         if resp.status_code >= 400:
