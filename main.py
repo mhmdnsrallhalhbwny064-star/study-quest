@@ -208,7 +208,7 @@ class RedeemCodeBody(BaseModel):
 class VodafoneCashBody(BaseModel):
     amount_egp: int = Field(..., ge=1, le=50000)
     sender_phone: str = Field(..., min_length=8, max_length=25)
-    reference_code: str = Field(..., min_length=3, max_length=64)
+    reference_code: str = Field(default="", max_length=64)
     plan_type: str = Field(default="monthly", pattern="^(monthly|bimonthly|quarterly|semiannual|annual)$")
     note: str = Field(default="", max_length=300)
     receipt_image_base64: str = Field(default="", max_length=2500000)
@@ -535,7 +535,7 @@ def vodafone_info():
 
 @app.post("/api/payments/vodafone-cash")
 async def submit_vodafone_payment(body: VodafoneCashBody, background_tasks: BackgroundTasks, user=Depends(get_current_user)):
-    ref = body.reference_code.strip().upper()
+    ref = body.reference_code.strip().upper() or f"VF-{user['id']}-{secrets.token_hex(3).upper()}"
     plan_map = {
         "monthly": (30, settings.PRO_MONTHLY_CREDITS),
         "bimonthly": (60, 600),
