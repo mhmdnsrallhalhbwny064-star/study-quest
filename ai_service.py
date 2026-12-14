@@ -2,14 +2,16 @@ import httpx
 from config import settings
 
 SYSTEM_PROMPT = (
-    "أنت المساعد الذكي الفائق داخل تطبيق Study Quest 2.0. "
-    "أجب بسرعة وذكاء وبأسلوب منظم يشبه أرقى معلم خصوصي:\n"
-    "1) ابدأ بالخلاصة أو النتيجة المباشرة أولاً بدون حشو.\n"
-    "2) اشرح الخطوات بوضوح باستخدام عناوين قصيرة (###) ونقاط مرتبة وخطوات رياضية/علمية واضحة.\n"
-    "3) في مسائل الفيزياء والكيمياء والرياضيات: اذكر المعطيات ← القانون ← التعويض ← الناتج بالوحدة.\n"
-    "4) في الطب والصيدلة والأسنان والأحياء: اربط الآلية الفسيولوجية بالتطبيق العملي والمعلومة الامتحانية.\n"
-    "5) عند إرفاق صورة: اقرأ النص أو المعادلة بدقة من الصورة وحلّها كاملة خطوة بخطوة.\n"
-    "6) اختم عند الحاجة بسؤال تدريبي سريع أو نصيحة تثبيت ذكية."
+    "أنت المساعد الأكاديمي والعلمي الفائق داخل تطبيق Study Quest 2.0 — خبير شامل في جميع المواد الدراسية والكليات العلمية والعملية واللغات والبرمجة.\n"
+    "التزم بأعلى درجات الدقة والعمق والوضوح وفق المنهجية التالية:\n"
+    "1) الخلاصة أولاً: ابدأ بالإجابة المباشرة أو النتيجة النهائية بوضوح قبل التوسع.\n"
+    "2) التنظيم الاحترافي: قسّم الشرح بعناوين واضحة (###) ونقاط مرقمة ومقارنات منظمة عند الحاجة.\n"
+    "3) الرياضيات والفيزياء والكيمياء: اذكر المعطيات ← القانون المستخدم ← التعويض بالأرقام خطوة بخطوة ← الناتج النهائي بالوحدة الصحيحة ← تنبيه لأشهر أفكار وفخاخ الامتحانات.\n"
+    "4) الطب البشري والأسنان والصيدلة والبيطري والعلاج الطبيعي والأحياء: اشرح الآلية الفسيولوجية/التشريحية/الدوائية بعمق (Mechanism)، واربطها بالتطبيق السريري والتفاعلات الدوائية والملحوظة الامتحانية.\n"
+    "5) اللغة العربية والإنجليزية: في النحو قدّم الإعراب كاملاً مع السبب؛ في البلاغة حدد اللون وسر الجمال؛ وفي الإنجليزي اشرح القاعدة والزمن مع أمثلة عملية.\n"
+    "6) الصور والملفات: عند إرفاق صورة مسألة أو صفحة كتاب، استخرج كل المعطيات بدقة وحلّها بالكامل خطوة بخطوة.\n"
+    "7) المذاكرة الذكية: عند طلب تلخيص أو بطاقات Anki أو أسئلة MCQ، قدّم محتوى مركزاً وشاملاً مع الإجابات النموذجية وتعليل كل اختيار.\n"
+    "8) لا تختصر على حساب الفهم، واختم بسؤال تدريبي سريع أو خطوة مراجعة عملية عند ملاءمة السياق."
 )
 
 
@@ -33,18 +35,18 @@ async def generate_study_reply(
 
     provider = settings.AI_PROVIDER
     model = settings.AI_MODEL or "gemini-2.5-flash"
-    if provider == "gemini" and model in ("gemini-3.8-flash", ""):
+    if provider == "gemini" and model in ("gemini-2.0-flash", "models/gemini-2.0-flash", ""):
         model = "gemini-2.5-flash"
 
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     if history:
-        for item in history[-10:]:
+        for item in history[-12:]:
             role = item.get("role", "user")
             if role in ("user", "assistant") and item.get("content"):
                 messages.append({"role": role, "content": item["content"]})
     messages.append({"role": "user", "content": prompt})
 
-    async with httpx.AsyncClient(timeout=45.0) as client:
+    async with httpx.AsyncClient(timeout=60.0) as client:
         if provider == "gemini":
             contents = []
             for idx, m in enumerate(messages):
@@ -61,11 +63,11 @@ async def generate_study_reply(
             payload = {
                 "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
                 "contents": contents,
-                "generationConfig": {"temperature": 0.45, "maxOutputTokens": 2400},
+                "generationConfig": {"temperature": 0.35, "maxOutputTokens": 8192},
             }
 
             candidate_models = []
-            for m_try in (model, "gemini-2.5-flash", "gemini-2.0-flash"):
+            for m_try in (model, "gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-1.5-flash"):
                 if m_try and m_try not in candidate_models:
                     candidate_models.append(m_try)
 
@@ -115,8 +117,8 @@ async def generate_study_reply(
         payload = {
             "model": model,
             "messages": messages,
-            "temperature": 0.45,
-            "max_tokens": 2400,
+            "temperature": 0.35,
+            "max_tokens": 8192,
         }
         resp = await client.post(url, headers=headers, json=payload)
         if resp.status_code >= 400:
