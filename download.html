@@ -3,47 +3,121 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Study Quest 2.0 — التنزيل الرسمي وسياسة الخصوصية</title>
+  <title>Study Quest 2.0 — التطبيق التعليمي والعلمي المتكامل</title>
+  <meta name="description" content="رفيقك الذكي للتفوق: ذكاء اصطناعي شامل بالصوت والصور، المصحف كامل أوفلاين والأذان، مركز الطب والتشريح 3D، محاكي الفضاء ومعامل العلوم." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="📚 Study Quest 2.0 — التطبيق التعليمي والعلمي المتكامل" />
+  <meta property="og:description" content="ذكاء اصطناعي شامل (دردشة، صوت، إنشاء صور) • المصحف والأذان • الطب والتشريح 3D • محاكي الصاروخ والفضاء • معامل الكيمياء والفيزياء. حمّل تطبيق Android الآن!" />
+  <meta property="og:url" content="https://study-quest-ashen.vercel.app/download" />
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; }
-    body { margin: 0; background: #061419; color: #e2e8f0; padding: 24px 16px; line-height: 1.7; }
-    .wrap { max-width: 860px; margin: 0 auto; }
-    .card { background: #0f2129; border: 1px solid rgba(45, 212, 191, 0.25); border-radius: 20px; padding: 22px; margin-bottom: 18px; }
-    h1, h2 { color: #5eead4; margin-top: 0; }
-    .btn { display: inline-block; padding: 12px 22px; border-radius: 12px; background: #14b8a6; color: #042f2e; font-weight: 800; text-decoration: none; margin-left: 8px; }
-    .btn-wa { background: #10b981; color: #022c22; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-    .box { background: #071920; border: 1px solid #17303b; border-radius: 14px; padding: 14px; }
+    body { margin: 0; background: radial-gradient(circle at top, #0c2430 0%, #050d14 60%); color: #e2e8f0; padding: 20px 14px 40px; line-height: 1.7; }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    .card { background: rgba(15, 33, 41, 0.92); border: 1px solid rgba(45, 212, 191, 0.25); border-radius: 22px; padding: 22px; margin-bottom: 18px; box-shadow: 0 12px 35px rgba(0,0,0,0.35); }
+    .hero { text-align: center; background: linear-gradient(135deg, rgba(13, 148, 136, 0.18), rgba(15, 23, 42, 0.95)); border: 1px solid rgba(45, 212, 191, 0.4); }
+    .badge { display: inline-block; padding: 5px 14px; border-radius: 999px; background: rgba(251, 191, 36, 0.16); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.35); font-size: 12px; font-weight: 800; margin-bottom: 10px; }
+    h1 { color: #ffffff; margin: 4px 0 8px; font-size: 28px; font-weight: 900; }
+    h2 { color: #5eead4; margin: 0 0 14px; font-size: 19px; font-weight: 900; }
+    .sub { color: #cbd5e1; font-size: 14px; max-width: 640px; margin: 0 auto 18px; }
+    .btn-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 24px; border-radius: 14px; background: linear-gradient(135deg, #2dd4bf, #10b981); color: #042f2e; font-weight: 900; text-decoration: none; font-size: 15px; box-shadow: 0 8px 20px rgba(20, 184, 166, 0.3); }
+    .btn-wa { background: #1e293b; color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); box-shadow: none; }
+    .showcase { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .shot { background: #07131a; border: 1px solid #1b3644; border-radius: 16px; padding: 14px; position: relative; overflow: hidden; }
+    .shot-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .shot-icon { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; background: rgba(45, 212, 191, 0.14); border: 1px solid rgba(45, 212, 191, 0.3); }
+    .shot-title { font-weight: 900; color: #f8fafc; font-size: 14px; }
+    .shot-tag { font-size: 11px; color: #5eead4; font-weight: 700; }
+    .shot-mock { background: #0b1e28; border: 1px dashed rgba(94, 234, 212, 0.25); border-radius: 12px; padding: 10px; font-size: 12px; color: #cbd5e1; margin-top: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .box { background: #071920; border: 1px solid #17303b; border-radius: 14px; padding: 14px; text-align: center; }
+    .box strong { color: #fcd34d; display: block; margin-bottom: 4px; font-size: 14px; }
+    .price { font-size: 20px; font-weight: 900; color: #5eead4; }
+    .note-box { background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 14px; padding: 12px 14px; font-size: 13px; color: #fde68a; margin-top: 12px; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="card">
-      <h1>📚 Study Quest 2.0 — التطبيق التعليمي المتكامل</h1>
-      <p>خطة مذاكرة ذكية، قفل محاضرات، حارس تركيز، المصحف الشريف كاملًا دون إنترنت، مواقيت الصلاة والمؤذن، ومحرك Study Quest AI.</p>
-      <p>
+    <div class="card hero">
+      <div class="badge">✨ الإصدار الرسمي الجديد 2.0 • يعمل أونلاين وأوفلاين</div>
+      <h1>📚 Study Quest 2.0</h1>
+      <p class="sub">مش مجرد تطبيق مذاكرة — جامعتك ومعملك ومصحفك ومساعدك الذكي الشامل في مكان واحد لكل المراحل والكليات!</p>
+      <div class="btn-row">
         <a id="dlBtn" class="btn" href="#">⬇️ تنزيل تطبيق Android (APK)</a>
         <a class="btn btn-wa" href="https://wa.me/201060953477" target="_blank">💬 تواصل عبر واتساب</a>
-      </p>
-      <p id="dlNote" style="font-size:13px;color:#94a3b8"></p>
+      </div>
+      <p id="dlNote" style="font-size:13px;color:#94a3b8;margin-top:10px"></p>
+      <div class="note-box">
+        📲 <strong>طريقة التثبيت السريعة:</strong> بعد تحميل الملف، اضغط عليه واختر <strong>«تثبيت»</strong> (وإذا ظهر تنبيه التطبيقات غير المعروفة من المتصفح فعّل السماح بالتثبيت ثم اضغط تثبيت).
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🖼️ جولة سريعة داخل التطبيق</h2>
+      <div class="showcase">
+        <div class="shot">
+          <div class="shot-head">
+            <div class="shot-icon">🤖</div>
+            <div><div class="shot-title">المساعد الذكي الشامل</div><div class="shot-tag">دردشة • صوت • صور • حل مسائل</div></div>
+          </div>
+          <div class="shot-mock">اسأل في أي مادة أو دردش بحرية، صوّر أي مسألة للحل بالخطوات، تحدث بالمايك، أو أنشئ صوراً بالذكاء الاصطناعي فوراً.</div>
+        </div>
+        <div class="shot">
+          <div class="shot-head">
+            <div class="shot-icon">🕌</div>
+            <div><div class="shot-title">المصحف والأذان الكامل</div><div class="shot-tag">114 سورة أوفلاين + 7 مؤذنين</div></div>
+          </div>
+          <div class="shot-mock">مصحف 604 صفحة مع التفسير و11 قارئاً، أذكار، مسبحة، وخطة ختمة، مع تفعيل صوت أذان الحرم المكي أو النبوي أو الأقصى.</div>
+        </div>
+        <div class="shot">
+          <div class="shot-head">
+            <div class="shot-icon">🩺</div>
+            <div><div class="shot-title">مركز الطب والكليات العملية</div><div class="shot-tag">طب • صيدلة • أسنان • علاج طبيعي</div></div>
+          </div>
+          <div class="shot-mock">مخطط ECG حي، مخطط الأسنان FDI، حاسبات CrCl وIV Drip وAnion Gap، مقياس Goniometer، ومفسر تحاليل الدم.</div>
+        </div>
+        <div class="shot">
+          <div class="shot-head">
+            <div class="shot-icon">🫀</div>
+            <div><div class="shot-title">التشريح ثلاثي الأبعاد 3D</div><div class="shot-tag">استكشاف تفاعلي لأعضاء الجسم</div></div>
+          </div>
+          <div class="shot-mock">دوّر المجسم 360 درجة، اعزل الأجهزة والأعضاء، واستعرض الطبقات التشريحية والمعلومات السريرية لكل عضو.</div>
+        </div>
+        <div class="shot">
+          <div class="shot-head">
+            <div class="shot-icon">🚀</div>
+            <div><div class="shot-title">محاكي الصاروخ والفضاء</div><div class="shot-tag">إطلاق • مدار • كواكب • تحديات</div></div>
+          </div>
+          <div class="shot-mock">قمرة قيادة حية، تحكم في الدفع وفصل المراحل والدرع الحراري، استكشاف سطح القمر والمريخ، وأطلس المجموعة الشمسية.</div>
+        </div>
+        <div class="shot">
+          <div class="shot-head">
+            <div class="shot-icon">🧪</div>
+            <div><div class="shot-title">معمل الكيمياء والمجهر</div><div class="shot-tag">35+ تفاعل حي + عدسات 400x</div></div>
+          </div>
+          <div class="shot-mock">جرّب التفاعلات الكيميائية بالحرارة والحفاز، افحص الخلايا بالمجهر، واستفد من أطلس القوانين والهندسة والبوابات المنطقية.</div>
+        </div>
+      </div>
     </div>
 
     <div class="card">
       <h2>💳 الباقات المعتمدة</h2>
       <div class="grid">
-        <div class="box"><strong>تجربة مجانية (Trial)</strong><br/>يومان مجانًا + 10 نقاط AI للتجربة</div>
-        <div class="box"><strong>الباقة الشهرية (30 يومًا)</strong><br/>49 جنيهًا مصريًا — 250 نقطة AI</div>
-        <div class="box"><strong>الباقة السنوية (365 يومًا)</strong><br/>349 جنيهًا مصريًا — 3000 نقطة AI</div>
+        <div class="box"><strong>شهر واحد (30 يوم)</strong><div class="price">59 ج.م</div><span>250 نقطة AI</span></div>
+        <div class="box"><strong>شهران (60 يوم)</strong><div class="price">109 ج.م</div><span>600 نقطة AI</span></div>
+        <div class="box"><strong>3 شهور (90 يوم)</strong><div class="price">159 ج.م</div><span>1000 نقطة AI</span></div>
+        <div class="box"><strong>ترم كامل (180 يوم)</strong><div class="price">279 ج.م</div><span>2000 نقطة AI</span></div>
+        <div class="box"><strong>سنة كاملة (365 يوم)</strong><div class="price">449 ج.م</div><span>4000 نقطة AI</span></div>
       </div>
-      <p style="font-size:13px;color:#cbd5e1;margin-top:12px">فودافون كاش المعتمد: <strong>01028027199</strong> • واتساب التفعيل: <strong>01060953477</strong></p>
+      <p style="font-size:13px;color:#cbd5e1;margin-top:14px;text-align:center">فودافون كاش / إنستا باي المعتمد: <strong>01028027199</strong> • واتساب الدعم والتفعيل: <strong>01060953477</strong></p>
     </div>
 
     <div class="card" id="privacy">
       <h2>🔒 سياسة الخصوصية وشروط الاستخدام</h2>
       <p><strong>1. جمع البيانات:</strong> يجمع التطبيق أقل قدر ضروري من البيانات (الاسم، رقم الهاتف، سجل الاشتراكات واستهلاك نقاط الذكاء الاصطناعي) لتشغيل الحساب وتأمينه.</p>
-      <p><strong>2. حماية كلمات المرور:</strong> تُحفظ كلمات المرور مشفرة بخوارزمية PBKDF2-SHA256 على الخادم ولا يتم تداولها كنص صريح أو إرسالها عبر واتساب.</p>
-      <p><strong>3. حذف الحساب:</strong> يحق للطالب حذف حسابه وجميع بياناته نهائيًا في أي وقت من داخل تبويب «الحساب والذكاء» في التطبيق.</p>
-      <p><strong>4. شروط الاستخدام:</strong> الحساب مخصص لجهاز واحد فقط في كل مرة، وتُفعل الاشتراكات من تاريخ التفعيل الفعلي بعد التحقق من الدفع أو الكود.</p>
+      <p><strong>2. حماية كلمات المرور:</strong> تُحفظ كلمات المرور مشفرة بخوارزمية PBKDF2-SHA256 على الخادم ولا يتم تداولها كنص صريح.</p>
+      <p><strong>3. العمل أوفلاين:</strong> تظل جميع الأدوات الأوفلاين مفتوحة للمشتركين طوال مدة اشتراكهم السارية حتى في حال انقطاع الإنترنت.</p>
+      <p><strong>4. شروط الاستخدام:</strong> الحساب مخصص لجهاز واحد فقط في كل مرة، ويُفعّل الاشتراك مباشرة من تاريخ الموافقة.</p>
     </div>
   </div>
   <script>
